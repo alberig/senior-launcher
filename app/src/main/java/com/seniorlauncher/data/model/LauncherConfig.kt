@@ -5,10 +5,10 @@ package com.seniorlauncher.data.model
  */
 enum class HomeActionId(val defaultLabel: String) {
     CALL("Llamar"),
-    MESSAGES("Mensajes"),
+    MESSAGES("WhatsApp"),
     CAMERA("Cámara"),
     PHOTOS("Fotos"),
-    TORCH("Linterna"),
+    INSTAGRAM("Instagram"),
     APPS("Mis Apps")
 }
 

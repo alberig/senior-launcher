@@ -42,6 +42,8 @@ object SeniorPalette {
 
     // Pizarra oscuro para botones neutros / cancelar
     val TorchOffSlate = Color(0xFF263238)
+    val TorchOnYellow = Color(0xFFFFD600)
+    val TorchOnText = Color(0xFF000000)
 
     // Verde azulado oscuro para Mis Aplicaciones (contraste > 7.5:1 con blanco)
     val AppsTeal = Color(0xFF004D40)
