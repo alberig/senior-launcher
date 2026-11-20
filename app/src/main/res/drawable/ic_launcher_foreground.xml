@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Casa simple y legible representando la pantalla de inicio -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 L24,49 L31,49 L31,80 L47,80 L47,60 L61,60 L61,80 L77,80 L77,49 L84,49 Z" />
+</vector>

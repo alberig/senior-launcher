@@ -1,0 +1,99 @@
+package com.seniorlauncher.ui.theme
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+/**
+ * Colores adicionales específicos del dominio Senior Launcher que complementan MaterialTheme.
+ */
+@Immutable
+data class SeniorExtraColors(
+    val isDark: Boolean,
+    val border: Color,
+    val accentText: Color,
+    val surfaceElevated: Color,
+    val emergencyRed: Color,
+    val helpBlue: Color
+)
+
+val LocalSeniorColors = staticCompositionLocalOf {
+    SeniorExtraColors(
+        isDark = false,
+        border = SeniorPalette.LightBorder,
+        accentText = SeniorPalette.LightOnBackground,
+        surfaceElevated = SeniorPalette.LightSurface,
+        emergencyRed = SeniorPalette.EmergencyRed,
+        helpBlue = SeniorPalette.HelpBlue
+    )
+}
+
+private val LightHighContrastScheme = lightColorScheme(
+    primary = SeniorPalette.MessagesBlue,
+    onPrimary = Color.White,
+    secondary = SeniorPalette.CallGreen,
+    onSecondary = Color.White,
+    background = SeniorPalette.LightBackground,
+    onBackground = SeniorPalette.LightOnBackground,
+    surface = SeniorPalette.LightSurface,
+    onSurface = SeniorPalette.LightOnBackground,
+    error = SeniorPalette.EmergencyRed,
+    onError = Color.White
+)
+
+private val DarkHighContrastScheme = darkColorScheme(
+    primary = SeniorPalette.DarkAccentYellow,
+    onPrimary = Color.Black,
+    secondary = SeniorPalette.CallGreenDark,
+    onSecondary = Color.White,
+    background = SeniorPalette.DarkBackground,
+    onBackground = SeniorPalette.DarkOnBackground,
+    surface = SeniorPalette.DarkSurface,
+    onSurface = SeniorPalette.DarkOnBackground,
+    error = SeniorPalette.EmergencyRed,
+    onError = Color.White
+)
+
+/**
+ * Tema principal de Inicio Fácil.
+ * Permite alternar entre tema claro de alto contraste y tema oscuro sobre negro puro.
+ */
+@Composable
+fun SeniorLauncherTheme(
+    darkTheme: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val colorScheme = if (darkTheme) DarkHighContrastScheme else LightHighContrastScheme
+    val extraColors = if (darkTheme) {
+        SeniorExtraColors(
+            isDark = true,
+            border = SeniorPalette.DarkBorder,
+            accentText = SeniorPalette.DarkAccentYellow,
+            surfaceElevated = SeniorPalette.DarkSurface,
+            emergencyRed = SeniorPalette.EmergencyRed,
+            helpBlue = SeniorPalette.HelpBlue
+        )
+    } else {
+        SeniorExtraColors(
+            isDark = false,
+            border = SeniorPalette.LightBorder,
+            accentText = SeniorPalette.LightOnBackground,
+            surfaceElevated = SeniorPalette.LightSurface,
+            emergencyRed = SeniorPalette.EmergencyRed,
+            helpBlue = SeniorPalette.HelpBlue
+        )
+    }
+
+    CompositionLocalProvider(LocalSeniorColors provides extraColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = SeniorTypography,
+            content = content
+        )
+    }
+}
