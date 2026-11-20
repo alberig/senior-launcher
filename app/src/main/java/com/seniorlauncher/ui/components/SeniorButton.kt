@@ -129,7 +129,12 @@ fun SeniorWideButton(
 ) {
     val context = LocalContext.current
     val fontScale = LocalDensity.current.fontScale
-    val effectiveTextSize = if (fontScale > 1.6f) 18.sp else 22.sp
+    // Limitamos el crecimiento visual en botones horizontales estrechos para evitar cortes en fontScale 2.0
+    val effectiveTextSize = when {
+        fontScale >= 1.8f -> 13.5.sp
+        fontScale >= 1.3f -> 16.5.sp
+        else -> 20.sp
+    }
 
     Button(
         onClick = {
@@ -148,7 +153,7 @@ fun SeniorWideButton(
             contentColor = contentColor
         ),
         border = BorderStroke(2.5.dp, borderColor),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
     ) {
         Row(
@@ -158,10 +163,10 @@ fun SeniorWideButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(if (fontScale > 1.5f) 24.dp else 26.dp),
                 tint = contentColor
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge.copy(
@@ -171,7 +176,7 @@ fun SeniorWideButton(
                 ),
                 color = contentColor,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }

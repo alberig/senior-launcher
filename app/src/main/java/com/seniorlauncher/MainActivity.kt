@@ -16,12 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.FlashlightOn
-import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
@@ -142,7 +142,7 @@ private fun Phase1DesignSystemPreview(
                     )
                     SeniorTileButton(
                         text = "Mensajes",
-                        icon = Icons.Default.Message,
+                        icon = Icons.AutoMirrored.Filled.Message,
                         containerColor = SeniorPalette.MessagesBlue,
                         onClick = {},
                         modifier = Modifier
@@ -207,7 +207,7 @@ private fun Phase1DesignSystemPreview(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Barra inferior: 70% Emergencia, 30% Ayuda
+            // Barra inferior: 64% Emergencia, 36% Ayuda
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -218,7 +218,7 @@ private fun Phase1DesignSystemPreview(
                     containerColor = SeniorPalette.EmergencyRed,
                     contentColor = Color.White,
                     onClick = {},
-                    modifier = Modifier.weight(0.68f),
+                    modifier = Modifier.weight(0.64f),
                     minHeight = 76.dp
                 )
                 SeniorWideButton(
@@ -227,7 +227,7 @@ private fun Phase1DesignSystemPreview(
                     containerColor = SeniorPalette.HelpBlue,
                     contentColor = Color.White,
                     onClick = {},
-                    modifier = Modifier.weight(0.32f),
+                    modifier = Modifier.weight(0.36f),
                     minHeight = 76.dp
                 )
             }
