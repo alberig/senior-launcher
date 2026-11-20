@@ -20,8 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Contrast
-import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
@@ -52,26 +51,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            var isDarkHighContrast by remember { mutableStateOf(false) }
-
-            SeniorLauncherTheme(darkTheme = isDarkHighContrast) {
+            SeniorLauncherTheme(darkTheme = false) {
                 // Bloqueamos el botón atrás en la pantalla principal del launcher
                 BackHandler(enabled = true) { }
 
-                Phase1DesignSystemPreview(
-                    isDarkHighContrast = isDarkHighContrast,
-                    onToggleTheme = { isDarkHighContrast = !isDarkHighContrast }
-                )
+                Phase1DesignSystemPreview()
             }
         }
     }
 }
 
 @Composable
-private fun Phase1DesignSystemPreview(
-    isDarkHighContrast: Boolean,
-    onToggleTheme: () -> Unit
-) {
+private fun Phase1DesignSystemPreview() {
     var showConfirmSample by remember { mutableStateOf(false) }
     val extraColors = LocalSeniorColors.current
 
@@ -105,15 +96,6 @@ private fun Phase1DesignSystemPreview(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
-                SeniorWideButton(
-                    text = if (isDarkHighContrast) "Cambiar a Tema Claro" else "Cambiar a Tema Oscuro",
-                    icon = Icons.Default.Contrast,
-                    containerColor = SeniorPalette.TorchOffSlate,
-                    contentColor = Color.White,
-                    onClick = onToggleTheme,
-                    modifier = Modifier.fillMaxWidth(),
-                    minHeight = 72.dp
-                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -141,7 +123,7 @@ private fun Phase1DesignSystemPreview(
                             .fillMaxSize()
                     )
                     SeniorTileButton(
-                        text = "Mensajes",
+                        text = "WhatsApp",
                         icon = Icons.AutoMirrored.Filled.Message,
                         containerColor = SeniorPalette.MessagesBlue,
                         onClick = {},
@@ -184,10 +166,10 @@ private fun Phase1DesignSystemPreview(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     SeniorTileButton(
-                        text = "Linterna",
-                        icon = Icons.Default.FlashlightOn,
-                        containerColor = SeniorPalette.TorchOnYellow,
-                        contentColor = SeniorPalette.TorchOnText,
+                        text = "Instagram",
+                        icon = Icons.Default.PhotoCamera,
+                        containerColor = SeniorPalette.InstagramMagenta,
+                        contentColor = Color.White,
                         onClick = {},
                         modifier = Modifier
                             .weight(1f)

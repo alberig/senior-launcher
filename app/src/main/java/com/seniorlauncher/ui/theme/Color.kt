@@ -37,10 +37,11 @@ object SeniorPalette {
     val PhotosBrown = Color(0xFF5D4037)
     val PhotosBrownDark = Color(0xFF6D4C41)
 
-    // Amarillo intenso con texto negro para Linterna encendida / Azul pizarra apagada
+    // Magenta oscuro para Instagram (contraste > 8.5:1 con blanco)
+    val InstagramMagenta = Color(0xFF880E4F)
+
+    // Pizarra oscuro para botones neutros / cancelar
     val TorchOffSlate = Color(0xFF263238)
-    val TorchOnYellow = Color(0xFFFFD600)
-    val TorchOnText = Color(0xFF000000)
 
     // Verde azulado oscuro para Mis Aplicaciones (contraste > 7.5:1 con blanco)
     val AppsTeal = Color(0xFF004D40)

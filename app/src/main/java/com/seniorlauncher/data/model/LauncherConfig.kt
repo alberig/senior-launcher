@@ -1,0 +1,24 @@
+package com.seniorlauncher.data.model
+
+/**
+ * Identificadores de los 6 botones principales de la pantalla de inicio.
+ */
+enum class HomeActionId(val defaultLabel: String) {
+    CALL("Llamar"),
+    MESSAGES("Mensajes"),
+    CAMERA("Cámara"),
+    PHOTOS("Fotos"),
+    TORCH("Linterna"),
+    APPS("Mis Apps")
+}
+
+/**
+ * Configuración global del launcher persistida localmente en DataStore.
+ */
+data class LauncherConfig(
+    val darkTheme: Boolean = false,
+    val onboardingCompleted: Boolean = false,
+    val emergencyNumber: String = "112",
+    val hasPinConfigured: Boolean = false,
+    val visibleButtons: Set<HomeActionId> = HomeActionId.entries.toSet()
+)
