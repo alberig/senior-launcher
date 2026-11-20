@@ -27,6 +27,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.seniorlauncher.ui.apps.AllowedAppsScreen
 import com.seniorlauncher.ui.apps.AllowedAppsViewModel
 import com.seniorlauncher.ui.components.TopBackBar
+import com.seniorlauncher.ui.contacts.ContactsScreen
+import com.seniorlauncher.ui.contacts.ContactsViewModel
 import com.seniorlauncher.ui.home.HomeScreen
 import com.seniorlauncher.ui.home.HomeViewModel
 import com.seniorlauncher.ui.theme.SeniorLauncherTheme
@@ -70,9 +72,9 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     LauncherRoute.CONTACTS -> {
-                        PlaceholderSubScreen(
-                            title = "Contactos favoritos",
-                            description = "Disponible en la Fase 4: aquí aparecerán tus contactos con foto grande.",
+                        val contactsViewModel: ContactsViewModel = viewModel()
+                        ContactsScreen(
+                            viewModel = contactsViewModel,
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
