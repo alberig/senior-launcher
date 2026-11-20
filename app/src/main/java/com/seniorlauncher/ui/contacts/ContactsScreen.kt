@@ -1,6 +1,5 @@
 package com.seniorlauncher.ui.contacts
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,14 +38,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,16 +59,14 @@ import com.seniorlauncher.util.vibrateSoftly
 import java.io.File
 
 /**
- * Pantalla de Contactos Favoritos con foto grande y nombre claro de cada persona.
- * Al pulsar un contacto muestra confirmación antes de llamar o iniciar videollamada por WhatsApp.
+ * Pantalla de contactos favoritos con foto grande y nombre claro.
+ * Al pulsar un contacto, muestra un diálogo de confirmación para llamar o hacer videollamada.
  */
 @Composable
 fun ContactsScreen(
     viewModel: ContactsViewModel,
     onBack: () -> Unit
 ) {
-    BackHandler(onBack = onBack)
-
     val contacts by viewModel.contacts.collectAsStateWithLifecycle()
     val selectedContact by viewModel.selectedContact.collectAsStateWithLifecycle()
     val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
@@ -90,7 +85,7 @@ fun ContactsScreen(
             TopBackBar(onBackClick = onBack)
 
             Text(
-                text = "Llamar a un familiar",
+                text = "Llamar a...",
                 style = MaterialTheme.typography.headlineLarge,
                 color = extraColors.accentText,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -98,11 +93,13 @@ fun ContactsScreen(
 
             if (contacts.isEmpty()) {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Todavía no hay contactos favoritos.\nUn familiar puede añadirlos desde Ayuda > Modo Cuidador.",
+                        text = "Todavía no hay contactos favoritos guardados.\n\nUn familiar puede añadirlos desde Ayuda > Modo Cuidador.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center
@@ -111,53 +108,52 @@ fun ContactsScreen(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp)
                 ) {
                     items(contacts, key = { it.id }) { contact ->
-                        FavoriteContactCard(
+                        ContactCard(
                             contact = contact,
-                            onClick = { viewModel.onContactClicked(contact) }
+                            onClick = { viewModel.selectContact(contact) }
                         )
                     }
                 }
             }
         }
+    }
 
-        selectedContact?.let { contact ->
-            ContactActionConfirmDialog(
-                contact = contact,
-                showWhatsAppOption = viewModel.isWhatsAppInstalled,
-                onCallPhone = viewModel::callSelectedContact,
-                onVideoCallWhatsApp = viewModel::videoCallSelectedContact,
-                onDismiss = viewModel::dismissSelection
-            )
-        }
+    selectedContact?.let { contact ->
+        ContactActionDialog(
+            contact = contact,
+            showWhatsAppVideo = viewModel.isWhatsAppInstalled,
+            onCallPhone = viewModel::callSelectedContact,
+            onWhatsAppVideo = viewModel::videoCallSelectedContact,
+            onDismiss = viewModel::clearSelection
+        )
+    }
 
-        feedbackMessage?.let { msg ->
-            SeniorConfirmDialog(
-                title = "Aviso",
-                message = msg,
-                confirmText = "Entendido",
-                cancelText = "Cerrar",
-                confirmIcon = Icons.Default.Info,
-                confirmColor = SeniorPalette.MessagesBlue,
-                onConfirm = viewModel::dismissFeedback,
-                onDismiss = viewModel::dismissFeedback
-            )
-        }
+    feedbackMessage?.let { msg ->
+        SeniorConfirmDialog(
+            title = "Aviso",
+            message = msg,
+            confirmText = "Entendido",
+            cancelText = "Cerrar",
+            confirmIcon = Icons.Default.Info,
+            onConfirm = viewModel::dismissFeedback,
+            onDismiss = viewModel::dismissFeedback
+        )
     }
 }
 
 @Composable
-private fun FavoriteContactCard(
+private fun ContactCard(
     contact: SeniorContact,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
     val extraColors = LocalSeniorColors.current
-    val hasPhoto = !contact.photoPath.isNullOrBlank() && File(contact.photoPath).exists()
 
     Button(
         onClick = {
@@ -166,12 +162,11 @@ private fun FavoriteContactCard(
         },
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 160.dp)
+            .height(176.dp)
             .semantics {
-                role = Role.Button
                 contentDescription = "Llamar a ${contact.name}"
             },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface
@@ -183,39 +178,20 @@ private fun FavoriteContactCard(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxSize()
         ) {
-            if (hasPhoto) {
-                AsyncImage(
-                    model = File(contact.photoPath!!),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(SeniorPalette.CallGreen),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(48.dp)
-                    )
-                }
-            }
-
+            ContactAvatar(
+                name = contact.name,
+                photoPath = contact.photoPath,
+                sizeDp = 90
+            )
             Spacer(modifier = Modifier.height(10.dp))
-
             Text(
                 text = contact.name,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -226,11 +202,57 @@ private fun FavoriteContactCard(
 }
 
 @Composable
-private fun ContactActionConfirmDialog(
+fun ContactAvatar(
+    name: String,
+    photoPath: String?,
+    sizeDp: Int
+) {
+    val photoFile = photoPath?.let { File(it) }?.takeIf { it.exists() }
+    if (photoFile != null) {
+        AsyncImage(
+            model = photoFile,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(sizeDp.dp)
+                .clip(CircleShape)
+        )
+    } else {
+        val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: ""
+        Box(
+            modifier = Modifier
+                .size(sizeDp.dp)
+                .clip(CircleShape)
+                .background(SeniorPalette.CallGreen),
+            contentAlignment = Alignment.Center
+        ) {
+            if (initial.isNotEmpty()) {
+                Text(
+                    text = initial,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = (sizeDp * 0.45f).sp,
+                        fontWeight = FontWeight.ExtraBold
+                    ),
+                    color = Color.White
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size((sizeDp * 0.6f).dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContactActionDialog(
     contact: SeniorContact,
-    showWhatsAppOption: Boolean,
+    showWhatsAppVideo: Boolean,
     onCallPhone: () -> Unit,
-    onVideoCallWhatsApp: () -> Unit,
+    onWhatsAppVideo: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val extraColors = LocalSeniorColors.current
@@ -250,22 +272,20 @@ private fun ContactActionConfirmDialog(
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = "¿Quieres hablar con ${contact.name}?",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                ContactAvatar(
+                    name = contact.name,
+                    photoPath = contact.photoPath,
+                    sizeDp = 104
                 )
 
                 Text(
-                    text = "Elige cómo quieres comunicarte:",
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = "¿Quieres llamar a ${contact.name}?",
+                    style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    textAlign = TextAlign.Center
                 )
 
                 SeniorWideButton(
@@ -278,13 +298,13 @@ private fun ContactActionConfirmDialog(
                     minHeight = 76.dp
                 )
 
-                if (showWhatsAppOption) {
+                if (showWhatsAppVideo) {
                     SeniorWideButton(
                         text = "Videollamada WhatsApp",
                         icon = Icons.Default.Videocam,
                         containerColor = SeniorPalette.MessagesBlue,
                         contentColor = Color.White,
-                        onClick = onVideoCallWhatsApp,
+                        onClick = onWhatsAppVideo,
                         modifier = Modifier.fillMaxWidth(),
                         minHeight = 76.dp
                     )

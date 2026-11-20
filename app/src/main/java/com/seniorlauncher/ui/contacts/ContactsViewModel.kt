@@ -5,7 +5,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.seniorlauncher.SeniorLauncherApp
 import com.seniorlauncher.data.model.SeniorContact
-import com.seniorlauncher.domain.CallLaunchResult
 import com.seniorlauncher.domain.CallManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,8 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * ViewModel para la pantalla de Contactos Favoritos.
- * Gestiona la selección de contacto, confirmación y lanzamiento de llamadas o videollamadas WhatsApp.
+ * ViewModel de la pantalla de contactos favoritos.
  */
 class ContactsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -27,40 +25,38 @@ class ContactsViewModel(application: Application) : AndroidViewModel(application
         initialValue = emptyList()
     )
 
+    val isWhatsAppInstalled: Boolean
+        get() = CallManager.isWhatsAppInstalled(getApplication())
+
     private val _selectedContact = MutableStateFlow<SeniorContact?>(null)
     val selectedContact: StateFlow<SeniorContact?> = _selectedContact.asStateFlow()
 
     private val _feedbackMessage = MutableStateFlow<String?>(null)
     val feedbackMessage: StateFlow<String?> = _feedbackMessage.asStateFlow()
 
-    val isWhatsAppInstalled: Boolean
-        get() = CallManager.isWhatsAppInstalled(getApplication())
-
-    fun onContactClicked(contact: SeniorContact) {
+    fun selectContact(contact: SeniorContact) {
         _selectedContact.value = contact
     }
 
-    fun dismissSelection() {
+    fun clearSelection() {
         _selectedContact.value = null
     }
 
     fun callSelectedContact() {
         val contact = _selectedContact.value ?: return
         _selectedContact.value = null
-        when (val result = CallManager.placePhoneCall(getApplication(), contact.phone)) {
-            CallLaunchResult.Launched -> Unit
-            is CallLaunchResult.FallbackOpened -> _feedbackMessage.value = result.message
-            is CallLaunchResult.Failed -> _feedbackMessage.value = result.message
+        val error = CallManager.callPhone(getApplication(), contact.phone)
+        if (error != null) {
+            _feedbackMessage.value = error
         }
     }
 
     fun videoCallSelectedContact() {
         val contact = _selectedContact.value ?: return
         _selectedContact.value = null
-        when (val result = CallManager.startWhatsAppVideoCall(getApplication(), contact.phone)) {
-            CallLaunchResult.Launched -> Unit
-            is CallLaunchResult.FallbackOpened -> _feedbackMessage.value = result.message
-            is CallLaunchResult.Failed -> _feedbackMessage.value = result.message
+        val message = CallManager.startWhatsAppVideoCall(getApplication(), contact.phone)
+        if (message != null) {
+            _feedbackMessage.value = message
         }
     }
 

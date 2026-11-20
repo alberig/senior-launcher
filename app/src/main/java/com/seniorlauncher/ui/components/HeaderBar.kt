@@ -65,7 +65,7 @@ fun HeaderBar(
         }
     }
 
-    val spanishLocale = remember { Locale("es", "ES") }
+    val spanishLocale = remember { Locale.forLanguageTag("es-ES") }
     val timeFormatter = remember { SimpleDateFormat("HH:mm", spanishLocale) }
     val dateFormatter = remember { SimpleDateFormat("EEEE, d 'de' MMMM", spanishLocale) }
 
