@@ -77,15 +77,23 @@ fun HelpScreen(
                 )
                 HelpCard(
                     title = "WhatsApp e Instagram",
-                    body = "Pulsa el botón azul «WhatsApp» para escribir o ver mensajes, y el botón rosa «Instagram» para ver fotos de tu familia."
+                    body = "Pulsa el botón verde «WhatsApp» para escribir o ver mensajes, y el botón morado/magenta «Instagram» para ver fotos de tu familia."
                 )
                 HelpCard(
                     title = "Cámara y Fotos",
-                    body = "Con «Cámara» haces fotos nuevas y con «Fotos» ves las que ya tienes guardadas."
+                    body = "Con el botón morado «Cámara» haces fotos nuevas y con el botón marrón «Fotos» ves las que ya tienes guardadas."
+                )
+                HelpCard(
+                    title = "Mis Apps",
+                    body = "Pulsa el botón azul «Mis Apps» para abrir otras aplicaciones permitidas por tu familia."
                 )
                 HelpCard(
                     title = "Botón rojo EMERGENCIA",
-                    body = "Si necesitas ayuda urgente, pulsa el botón rojo. Tendrás 5 segundos para cancelar si lo pulsaste sin querer."
+                    body = "Si necesitas ayuda urgente, mantén pulsado el botón rojo durante 3 segundos. Se iniciará una cuenta atrás de 20 segundos que puedes cancelar con un solo toque. Al terminar, enviará un SMS con tu ubicación a tus familiares y abrirá el 112 en el teléfono."
+                )
+                HelpCard(
+                    title = "Respaldo SOS físico de Samsung",
+                    body = "Como respaldo adicional del teléfono, puedes configurar en Ajustes de Samsung el envío de SOS pulsando 3 veces seguidas el botón lateral de encendido."
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

@@ -25,7 +25,25 @@ object CallManager {
     }
 
     /**
-     * Realiza una llamada telefónica al número indicado.
+     * Abre el marcador de llamadas con el número indicado preparado (ACTION_DIAL).
+     * Requiere que el usuario confirme la llamada pulsando el botón de llamada de Android.
+     * Obligatorio para servicios de emergencia (112) según la sección 3.1.
+     */
+    fun dialPhone(context: Context, phone: String): String? {
+        val sanitized = phone.trim().ifEmpty { "112" }
+        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(sanitized)}")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            null
+        } catch (_: Exception) {
+            "No se pudo abrir el marcador telefónico."
+        }
+    }
+
+    /**
+     * Realiza una llamada telefónica directa al número indicado (para contactos familiares).
      * Si existe el permiso CALL_PHONE llama directamente; si no, abre el marcador con el número listo.
      */
     fun callPhone(context: Context, phone: String): String? {

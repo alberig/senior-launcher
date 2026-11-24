@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -39,7 +40,7 @@ import com.seniorlauncher.ui.components.SeniorWideButton
 import com.seniorlauncher.ui.theme.SeniorPalette
 
 /**
- * Pantalla de emergencia SOS con cuenta atrás de 5 segundos cancelable.
+ * Pantalla de emergencia SOS con cuenta atrás de 20 segundos cancelable.
  * Diseñada con alto contraste sobre rojo de emergencia para máxima visibilidad.
  */
 @Composable
@@ -149,16 +150,31 @@ fun SosCountdownScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(
-                            text = current.callStatus,
-                            style = MaterialTheme.typography.headlineMedium,
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
                             color = Color.White,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = current.callStatus,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 28.sp,
+                                    lineHeight = 36.sp
+                                ),
+                                color = SeniorPalette.EmergencyRed,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
                         Text(
                             text = current.smsStatus,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = Color.White,
                             textAlign = TextAlign.Center
                         )
