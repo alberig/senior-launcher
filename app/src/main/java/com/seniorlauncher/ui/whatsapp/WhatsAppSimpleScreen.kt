@@ -129,17 +129,6 @@ fun WhatsAppSimpleScreen(
         handleNavigationBack()
     }
 
-    // Permiso de micrófono RECORD_AUDIO para dictado de voz
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            viewModel.startVoiceDictation()
-        } else {
-            viewModel.setMicPermissionRationale(true)
-        }
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -255,7 +244,7 @@ fun WhatsAppSimpleScreen(
                                 if (hasPermission) {
                                     viewModel.openReplyDialog(selectedMsg)
                                 } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    viewModel.setMicPermissionRationale(true)
                                 }
                             },
                             onOpenInWhatsApp = {
@@ -351,7 +340,7 @@ fun WhatsAppSimpleScreen(
                             if (hasPermission) {
                                 viewModel.openReplyDialog(msg)
                             } else {
-                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                viewModel.setMicPermissionRationale(true)
                             }
                         },
                         onOpenInWhatsApp = {
@@ -424,28 +413,22 @@ fun WhatsAppSimpleScreen(
             onDismissRequest = { viewModel.setMicPermissionRationale(false) },
             title = {
                 Text(
-                    text = "Permiso de Micrófono",
+                    text = "Micrófono no activado",
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "Para poder dictar y responder mensajes usando tu voz sin necesidad de teclear, la aplicación necesita permiso para usar el micrófono.",
+                    text = "Para poder dictar y responder mensajes usando la voz, pídele a tu familiar que active el permiso de micrófono en el Modo Cuidador.",
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp)
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.setMicPermissionRationale(false)
-                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }) {
-                    Text("Conceder permiso", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.setMicPermissionRationale(false) }) {
-                    Text("Ahora no", fontSize = 18.sp)
+                    Text("Entendido", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
         )

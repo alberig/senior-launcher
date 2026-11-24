@@ -49,6 +49,7 @@ import androidx.core.content.ContextCompat
 import com.seniorlauncher.SeniorLauncherApp
 import com.seniorlauncher.data.local.PinSecurityHelper
 import com.seniorlauncher.domain.DefaultLauncherHelper
+import com.seniorlauncher.ui.caregiver.PermissionDefinitions
 import com.seniorlauncher.ui.components.SeniorWideButton
 import com.seniorlauncher.ui.theme.LocalSeniorColors
 import com.seniorlauncher.ui.theme.SeniorPalette
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun OnboardingScreen(
+    onOpenPermissionsSetup: () -> Unit = {},
     onOpenContactsSetup: () -> Unit,
     onOpenAppsSetup: () -> Unit,
     onCompleted: () -> Unit,
@@ -195,27 +197,45 @@ fun OnboardingScreen(
                     }
 
                     3 -> {
+                        val missingPermCount = PermissionDefinitions.getMissingCount(context)
                         Text(
-                            text = "Permisos y Privacidad",
+                            text = "Permisos y Accesos",
                             style = MaterialTheme.typography.headlineLarge,
                             color = extraColors.accentText
                         )
                         OnboardingCard(
-                            text = "Inicio Fácil solo te pedirá cada permiso en el momento exacto en que lo vayas a usar (al llamar a un familiar, al tocar el calendario o al configurar el SOS).\n\nAquí no necesitas conceder nada por adelantado. La privacidad y la sencillez son lo primero."
+                            text = "Para que la persona mayor disfrute de una experiencia fluida sin ventanas emergentes del sistema, activa los permisos esenciales ahora como cuidador."
                         )
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = SeniorPalette.CallGreen.copy(alpha = 0.15f),
-                            border = BorderStroke(2.dp, SeniorPalette.CallGreen),
+                            color = if (missingPermCount == 0) SeniorPalette.CallGreen.copy(alpha = 0.15f) else SeniorPalette.EmergencyRed.copy(alpha = 0.15f),
+                            border = BorderStroke(2.dp, if (missingPermCount == 0) SeniorPalette.CallGreen else SeniorPalette.EmergencyRed),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "✓ Sin permisos invasivos previos. Puedes pulsar 'Siguiente' directamente.",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.padding(16.dp)
-                            )
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = if (missingPermCount == 0) "✓ Todos los permisos concedidos correctamente."
+                                    else "Quedan $missingPermCount permisos o accesos pendientes.",
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Text(
+                                    text = "Pulsa el botón de abajo para revisar y activar cada acceso.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                                )
+                            }
                         }
+
+                        SeniorWideButton(
+                            text = if (missingPermCount == 0) "Revisar Permisos (Completos ✓)" else "Configurar Permisos ($missingPermCount pendientes)",
+                            icon = Icons.Default.Security,
+                            containerColor = if (missingPermCount == 0) SeniorPalette.CallGreen else SeniorPalette.EmergencyRed,
+                            contentColor = Color.White,
+                            onClick = onOpenPermissionsSetup,
+                            modifier = Modifier.fillMaxWidth(),
+                            minHeight = 72.dp
+                        )
                     }
 
                     4 -> {

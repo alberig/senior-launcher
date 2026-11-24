@@ -86,13 +86,6 @@ fun CalendarEventsScreen(
     var isLoading by remember { mutableStateOf(true) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
-    val calendarPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasCalendarPerm = granted
-        refreshTrigger++
-    }
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -149,11 +142,7 @@ fun CalendarEventsScreen(
             when {
                 !hasCalendarPerm -> {
                     CalendarNoPermissionContent(
-                        fontScale = fontScale,
-                        onRequestPermission = {
-                            context.vibrateSoftly()
-                            calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-                        }
+                        fontScale = fontScale
                     )
                 }
 
@@ -360,8 +349,7 @@ private fun CalendarEmptyContent(fontScale: Float) {
 
 @Composable
 private fun CalendarNoPermissionContent(
-    fontScale: Float,
-    onRequestPermission: () -> Unit
+    fontScale: Float
 ) {
     val extraColors = LocalSeniorColors.current
 
@@ -379,22 +367,13 @@ private fun CalendarNoPermissionContent(
             tint = extraColors.accentText
         )
         Text(
-            text = "Para poder ver tus citas, necesitamos permiso para leer tu calendario.",
+            text = "El calendario no está activado todavía.\nPídele a tu familiar que lo active en el Modo Cuidador.",
             style = MaterialTheme.typography.titleLarge.copy(
                 fontSize = if (fontScale > 1.5f) 20.sp else 24.sp,
                 fontWeight = FontWeight.Bold
             ),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-
-        SeniorWideButton(
-            text = "Permitir ver citas",
-            icon = Icons.Default.Event,
-            containerColor = SeniorPalette.CallGreen,
-            contentColor = Color.White,
-            onClick = onRequestPermission,
-            minHeight = 72.dp
         )
     }
 }

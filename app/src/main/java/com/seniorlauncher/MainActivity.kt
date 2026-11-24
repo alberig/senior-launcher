@@ -21,6 +21,7 @@ import com.seniorlauncher.ui.calendar.CalendarEventsScreen
 import com.seniorlauncher.ui.apps.AllowedAppsScreen
 import com.seniorlauncher.ui.apps.AllowedAppsViewModel
 import com.seniorlauncher.ui.caregiver.CaregiverDashboardScreen
+import com.seniorlauncher.ui.caregiver.CaregiverPermissionsScreen
 import com.seniorlauncher.ui.caregiver.CaregiverViewModel
 import com.seniorlauncher.ui.caregiver.EditContactsScreen
 import com.seniorlauncher.ui.caregiver.SelectAppsScreen
@@ -48,6 +49,8 @@ enum class LauncherRoute {
     CAREGIVER_CONTACTS,
     CAREGIVER_APPS,
     CAREGIVER_SETTINGS,
+    CAREGIVER_PERMISSIONS,
+    ONBOARDING_PERMISSIONS,
     ONBOARDING_CONTACTS,
     ONBOARDING_APPS
 }
@@ -92,9 +95,14 @@ class MainActivity : ComponentActivity() {
             SeniorLauncherTheme(darkTheme = config.darkTheme) {
                 if (!config.onboardingCompleted &&
                     currentRoute != LauncherRoute.ONBOARDING_CONTACTS &&
-                    currentRoute != LauncherRoute.ONBOARDING_APPS
+                    currentRoute != LauncherRoute.ONBOARDING_APPS &&
+                    currentRoute != LauncherRoute.ONBOARDING_PERMISSIONS
                 ) {
                     OnboardingScreen(
+                        onOpenPermissionsSetup = {
+                            homeViewModel.setOnboardingStep(3)
+                            homeViewModel.navigateTo(LauncherRoute.ONBOARDING_PERMISSIONS)
+                        },
                         onOpenContactsSetup = {
                             homeViewModel.setOnboardingStep(4)
                             homeViewModel.navigateTo(LauncherRoute.ONBOARDING_CONTACTS)
@@ -207,11 +215,30 @@ class MainActivity : ComponentActivity() {
                                 onEditContacts = { navigateToRoute(LauncherRoute.CAREGIVER_CONTACTS) },
                                 onSelectApps = { navigateToRoute(LauncherRoute.CAREGIVER_APPS) },
                                 onOpenSettings = { navigateToRoute(LauncherRoute.CAREGIVER_SETTINGS) },
+                                onOpenPermissions = { navigateToRoute(LauncherRoute.CAREGIVER_PERMISSIONS) },
                                 onRestartOnboarding = {
                                     homeViewModel.setOnboardingStep(1)
                                     caregiverViewModel.resetOnboarding()
                                     navigateToRoute(LauncherRoute.HOME)
                                 }
+                            )
+                        }
+
+                        LauncherRoute.CAREGIVER_PERMISSIONS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                            CaregiverPermissionsScreen(
+                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                            )
+                        }
+
+                        LauncherRoute.ONBOARDING_PERMISSIONS -> {
+                            val returnToStep3 = {
+                                homeViewModel.setOnboardingStep(3)
+                                navigateToRoute(LauncherRoute.HOME)
+                            }
+                            BackHandler(onBack = returnToStep3)
+                            CaregiverPermissionsScreen(
+                                onBack = returnToStep3
                             )
                         }
 

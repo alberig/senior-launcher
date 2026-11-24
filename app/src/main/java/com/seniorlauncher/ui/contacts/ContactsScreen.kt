@@ -112,13 +112,6 @@ fun ContactsScreen(
         mutableStateOf(MissedCallsReader.hasCallLogPermission(context))
     }
 
-    val callLogPermLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasCallLogPerm = granted
-        if (granted) viewModel.refreshMissedCalls()
-    }
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -149,22 +142,8 @@ fun ContactsScreen(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                // Si aún no tiene permiso para leer el registro de llamadas perdidas
-                if (!hasCallLogPerm) {
-                    item(span = { GridItemSpan(2) }) {
-                        SeniorWideButton(
-                            text = "Activar aviso de llamadas perdidas",
-                            icon = Icons.AutoMirrored.Filled.PhoneMissed,
-                            containerColor = SeniorPalette.EmergencyRed,
-                            contentColor = Color.White,
-                            onClick = {
-                                callLogPermLauncher.launch(Manifest.permission.READ_CALL_LOG)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            minHeight = 76.dp
-                        )
-                    }
-                }
+                // Si aún no tiene permiso para leer el registro de llamadas perdidas, no mostramos botón invasivo al senior;
+                // simplemente no se muestra la sección de llamadas perdidas o se gestiona en Modo Cuidador.
 
                 // Sección destacada de Llamadas Perdidas si existe alguna pendiente
                 if (missedCalls.isNotEmpty()) {

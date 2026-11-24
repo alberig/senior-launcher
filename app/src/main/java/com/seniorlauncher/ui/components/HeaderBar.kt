@@ -97,13 +97,6 @@ fun HeaderBar(
     }
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
-    val calendarPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasCalendarPerm = granted
-        refreshTrigger++
-    }
-
     // Recargar eventos al volver a la pantalla principal (ON_RESUME) y pedir sync al sistema
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -315,10 +308,6 @@ fun HeaderBar(
             hasPermission = hasCalendarPerm,
             events = upcomingEvents,
             fontScale = fontScale,
-            onRequestPermission = {
-                context.vibrateSoftly()
-                calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-            },
             onOpenCalendar = {
                 context.vibrateSoftly()
                 CalendarReader.requestImmediateCalendarSync()
@@ -334,7 +323,6 @@ private fun AgendaBanner(
     hasPermission: Boolean,
     events: List<UpcomingCalendarEvent>,
     fontScale: Float,
-    onRequestPermission: () -> Unit,
     onOpenCalendar: () -> Unit
 ) {
     val extraColors = LocalSeniorColors.current
@@ -353,11 +341,7 @@ private fun AgendaBanner(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
-                if (!hasPermission) {
-                    onRequestPermission()
-                } else {
-                    onOpenCalendar()
-                }
+                onOpenCalendar()
             }
     ) {
         Row(
@@ -380,7 +364,7 @@ private fun AgendaBanner(
                 when {
                     !hasPermission -> {
                         Text(
-                            text = "Toca aquí para ver tus citas de hoy y mañana",
+                            text = "Agenda no activada (ver Modo Cuidador)",
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = textSize,
                                 fontWeight = FontWeight.Bold

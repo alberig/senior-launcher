@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
@@ -54,6 +55,7 @@ fun CaregiverDashboardScreen(
     onEditContacts: () -> Unit,
     onSelectApps: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPermissions: () -> Unit,
     onRestartOnboarding: () -> Unit
 ) {
     val context = LocalContext.current
@@ -112,6 +114,17 @@ fun CaregiverDashboardScreen(
                     text = "Configura aquí qué contactos, aplicaciones y opciones verá la persona mayor.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground
+                )
+
+                val missingPermCount = PermissionDefinitions.getMissingCount(context)
+                SeniorWideButton(
+                    text = if (missingPermCount == 0) "Permisos y Accesos (Completos ✓)" else "Permisos y Accesos ($missingPermCount pendientes)",
+                    icon = Icons.Default.Security,
+                    containerColor = if (missingPermCount == 0) SeniorPalette.CallGreen else SeniorPalette.EmergencyRed,
+                    contentColor = Color.White,
+                    onClick = onOpenPermissions,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 76.dp
                 )
 
                 SeniorWideButton(
