@@ -18,7 +18,11 @@ enum class HomeActionId(val defaultLabel: String) {
 data class LauncherConfig(
     val darkTheme: Boolean = false,
     val onboardingCompleted: Boolean = false,
+    val onboardingStep: Int = 1,
     val emergencyNumber: String = "112",
     val hasPinConfigured: Boolean = false,
-    val visibleButtons: Set<HomeActionId> = HomeActionId.entries.toSet()
+    val visibleButtons: Set<HomeActionId> = HomeActionId.entries.toSet(),
+    val buttonOrder: List<HomeActionId> = HomeActionId.entries,
+    val simpleWhatsAppEnabled: Boolean = true,
+    val allowGroupReplyByVoice: Boolean = false
 )

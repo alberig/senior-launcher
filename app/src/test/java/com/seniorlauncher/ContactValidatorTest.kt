@@ -22,4 +22,10 @@ class ContactValidatorTest {
         assertNull(ContactValidator.validate("Ana", "+34 600 123 456"))
         assertNull(ContactValidator.validate("Emergencias", "112"))
     }
+
+    @Test
+    fun `constantes de limites de contactos son correctas`() {
+        assertEquals(8, ContactValidator.MAX_FAVORITE_CONTACTS)
+        assertEquals(50, ContactValidator.MAX_SECONDARY_CONTACTS)
+    }
 }

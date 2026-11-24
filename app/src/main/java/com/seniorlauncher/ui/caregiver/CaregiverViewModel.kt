@@ -48,6 +48,12 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
         initialValue = emptyList()
     )
 
+    val otherContacts: StateFlow<List<SeniorContact>> = app.contactRepository.otherContactsFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = emptyList()
+    )
+
     val allowedApps: StateFlow<Set<String>> = app.dataStore.allowedAppsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
@@ -132,6 +138,38 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun saveOtherContact(
+        id: String? = null,
+        name: String,
+        phone: String,
+        photoUri: Uri? = null,
+        existingPhotoPath: String? = null,
+        onSuccess: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = app.contactRepository.upsertOtherContact(
+                id = id,
+                name = name,
+                rawPhone = phone,
+                photoUri = photoUri,
+                existingPhotoPath = existingPhotoPath
+            )
+            result.onSuccess {
+                _statusMessage.value = "Contacto guardado en otros contactos."
+                onSuccess()
+            }.onFailure { err ->
+                _statusMessage.value = err.message ?: "Error al guardar el contacto."
+            }
+        }
+    }
+
+    fun deleteOtherContact(contactId: String) {
+        viewModelScope.launch {
+            app.contactRepository.deleteOtherContact(contactId)
+            _statusMessage.value = "Contacto eliminado de otros contactos."
+        }
+    }
+
     fun toggleAllowedApp(packageName: String) {
         viewModelScope.launch {
             val current = allowedApps.value.toMutableSet()
@@ -157,6 +195,18 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setSimpleWhatsAppEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            app.dataStore.setSimpleWhatsAppEnabled(enabled)
+        }
+    }
+
+    fun setAllowGroupReplyByVoice(allowed: Boolean) {
+        viewModelScope.launch {
+            app.dataStore.setAllowGroupReplyByVoice(allowed)
+        }
+    }
+
     fun toggleHomeButton(actionId: HomeActionId) {
         viewModelScope.launch {
             val current = config.value.visibleButtons.toMutableSet()
@@ -166,6 +216,32 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
                 current.add(actionId)
             }
             app.dataStore.setVisibleHomeButtons(current)
+        }
+    }
+
+    fun moveHomeButtonUp(actionId: HomeActionId) {
+        viewModelScope.launch {
+            val order = config.value.buttonOrder.toMutableList()
+            val index = order.indexOf(actionId)
+            if (index > 0) {
+                val temp = order[index - 1]
+                order[index - 1] = order[index]
+                order[index] = temp
+                app.dataStore.setHomeButtonOrder(order)
+            }
+        }
+    }
+
+    fun moveHomeButtonDown(actionId: HomeActionId) {
+        viewModelScope.launch {
+            val order = config.value.buttonOrder.toMutableList()
+            val index = order.indexOf(actionId)
+            if (index in 0 until order.lastIndex) {
+                val temp = order[index + 1]
+                order[index + 1] = order[index]
+                order[index] = temp
+                app.dataStore.setHomeButtonOrder(order)
+            }
         }
     }
 
@@ -189,5 +265,35 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun clearStatusMessage() {
         _statusMessage.value = null
+    }
+
+    /**
+     * Exporta la copia de seguridad al URI seleccionado.
+     */
+    fun exportBackup(targetUri: Uri) {
+        viewModelScope.launch {
+            app.backupRepository.exportBackup(targetUri)
+                .onSuccess {
+                    _statusMessage.value = "Copia de seguridad guardada correctamente."
+                }
+                .onFailure { error ->
+                    _statusMessage.value = "Error al guardar la copia: ${error.message}"
+                }
+        }
+    }
+
+    /**
+     * Importa la copia de seguridad desde el URI seleccionado.
+     */
+    fun importBackup(sourceUri: Uri) {
+        viewModelScope.launch {
+            app.backupRepository.importBackup(sourceUri)
+                .onSuccess { count ->
+                    _statusMessage.value = "Copia de seguridad restaurada ($count contactos recuperados)."
+                }
+                .onFailure { error ->
+                    _statusMessage.value = "Error al restaurar la copia: ${error.message}"
+                }
+        }
     }
 }

@@ -21,6 +21,7 @@ data class SeniorContact(
  */
 object ContactValidator {
     const val MAX_FAVORITE_CONTACTS = 8
+    const val MAX_SECONDARY_CONTACTS = 50
     private const val MIN_PHONE_DIGITS = 3
 
     /**

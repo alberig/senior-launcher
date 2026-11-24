@@ -33,6 +33,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,9 +68,11 @@ fun EditContactsScreen(
     onBack: () -> Unit
 ) {
     val contacts by viewModel.contacts.collectAsStateWithLifecycle()
+    val otherContacts by viewModel.otherContacts.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val extraColors = LocalSeniorColors.current
 
+    var selectedTabIndex by remember { mutableStateOf(0) } // 0: Favoritos, 1: Otros contactos
     var editingContact by remember { mutableStateOf<SeniorContact?>(null) }
     var showFormDialog by remember { mutableStateOf(false) }
 
@@ -84,12 +88,39 @@ fun EditContactsScreen(
         ) {
             TopBackBar(label = "Atrás (Cuidador)", onBackClick = onBack)
 
-            Text(
-                text = "Contactos (${contacts.size}/${ContactValidator.MAX_FAVORITE_CONTACTS})",
-                style = MaterialTheme.typography.headlineLarge,
-                color = extraColors.accentText,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            TabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = extraColors.accentText,
+                modifier = Modifier.padding(bottom = 12.dp)
+            ) {
+                Tab(
+                    selected = selectedTabIndex == 0,
+                    onClick = {
+                        selectedTabIndex = 0
+                        viewModel.clearStatusMessage()
+                    },
+                    text = {
+                        Text(
+                            text = "Favoritos (${contacts.size}/${ContactValidator.MAX_FAVORITE_CONTACTS})",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                )
+                Tab(
+                    selected = selectedTabIndex == 1,
+                    onClick = {
+                        selectedTabIndex = 1
+                        viewModel.clearStatusMessage()
+                    },
+                    text = {
+                        Text(
+                            text = "Otros contactos (${otherContacts.size}/${ContactValidator.MAX_SECONDARY_CONTACTS})",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                )
+            }
 
             statusMessage?.let { msg ->
                 Text(
@@ -100,11 +131,15 @@ fun EditContactsScreen(
                 )
             }
 
-            if (contacts.size < ContactValidator.MAX_FAVORITE_CONTACTS) {
+            val isFavoriteTab = selectedTabIndex == 0
+            val currentList = if (isFavoriteTab) contacts else otherContacts
+            val maxCount = if (isFavoriteTab) ContactValidator.MAX_FAVORITE_CONTACTS else ContactValidator.MAX_SECONDARY_CONTACTS
+
+            if (currentList.size < maxCount) {
                 SeniorWideButton(
-                    text = "Añadir contacto favorito",
+                    text = if (isFavoriteTab) "Añadir contacto favorito" else "Añadir a otros contactos",
                     icon = Icons.Default.Add,
-                    containerColor = SeniorPalette.CallGreen,
+                    containerColor = if (isFavoriteTab) SeniorPalette.CallGreen else SeniorPalette.MessagesBlue,
                     contentColor = Color.White,
                     onClick = {
                         viewModel.clearStatusMessage()
@@ -114,7 +149,20 @@ fun EditContactsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
-                    minHeight = 72.dp
+                    minHeight = 68.dp
+                )
+            }
+
+            if (currentList.isEmpty()) {
+                Text(
+                    text = if (isFavoriteTab) {
+                        "No hay contactos favoritos configurados."
+                    } else {
+                        "No hay otros contactos configurados.\nAñade aquí familiares o conocidos menos frecuentes para que aparezcan en el botón 'Otros contactos'."
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(vertical = 16.dp)
                 )
             }
 
@@ -122,7 +170,7 @@ fun EditContactsScreen(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(contacts, key = { it.id }) { contact ->
+                items(currentList, key = { it.id }) { contact ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
@@ -166,7 +214,13 @@ fun EditContactsScreen(
                             }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Editar ${contact.name}")
                             }
-                            IconButton(onClick = { viewModel.deleteContact(contact.id) }) {
+                            IconButton(onClick = {
+                                if (isFavoriteTab) {
+                                    viewModel.deleteContact(contact.id)
+                                } else {
+                                    viewModel.deleteOtherContact(contact.id)
+                                }
+                            }) {
                                 Icon(
                                     Icons.Default.Delete,
                                     contentDescription = "Eliminar ${contact.name}",
@@ -183,6 +237,7 @@ fun EditContactsScreen(
     if (showFormDialog) {
         ContactEditorDialog(
             initial = editingContact,
+            isOtherContact = selectedTabIndex == 1,
             viewModel = viewModel,
             onDismiss = { showFormDialog = false }
         )
@@ -192,6 +247,7 @@ fun EditContactsScreen(
 @Composable
 private fun ContactEditorDialog(
     initial: SeniorContact?,
+    isOtherContact: Boolean,
     viewModel: CaregiverViewModel,
     onDismiss: () -> Unit
 ) {
@@ -238,7 +294,12 @@ private fun ContactEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (initial == null) "Nuevo contacto" else "Editar contacto",
+                    text = when {
+                        initial == null && isOtherContact -> "Nuevo contacto secundario"
+                        initial == null -> "Nuevo contacto favorito"
+                        isOtherContact -> "Editar otro contacto"
+                        else -> "Editar contacto favorito"
+                    },
                     style = MaterialTheme.typography.headlineLarge,
                     color = extraColors.accentText
                 )
@@ -292,19 +353,21 @@ private fun ContactEditorDialog(
                     minHeight = 64.dp
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Checkbox(
-                        checked = isSos,
-                        onCheckedChange = { isSos = it }
-                    )
-                    Text(
-                        text = "Enviar SMS con ubicación si pulsa EMERGENCIA",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                if (!isOtherContact) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = isSos,
+                            onCheckedChange = { isSos = it }
+                        )
+                        Text(
+                            text = "Enviar SMS con ubicación si pulsa EMERGENCIA",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
 
                 localError?.let { err ->
@@ -338,15 +401,26 @@ private fun ContactEditorDialog(
                             if (validation != null) {
                                 localError = validation
                             } else {
-                                viewModel.saveContact(
-                                    id = initial?.id,
-                                    name = name,
-                                    phone = phone,
-                                    isSosRecipient = isSos,
-                                    photoUri = pickedPhotoUri,
-                                    existingPhotoPath = initial?.photoPath,
-                                    onSuccess = onDismiss
-                                )
+                                if (isOtherContact) {
+                                    viewModel.saveOtherContact(
+                                        id = initial?.id,
+                                        name = name,
+                                        phone = phone,
+                                        photoUri = pickedPhotoUri,
+                                        existingPhotoPath = initial?.photoPath,
+                                        onSuccess = onDismiss
+                                    )
+                                } else {
+                                    viewModel.saveContact(
+                                        id = initial?.id,
+                                        name = name,
+                                        phone = phone,
+                                        isSosRecipient = isSos,
+                                        photoUri = pickedPhotoUri,
+                                        existingPhotoPath = initial?.photoPath,
+                                        onSuccess = onDismiss
+                                    )
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f),

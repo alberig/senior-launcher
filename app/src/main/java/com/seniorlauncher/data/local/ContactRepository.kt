@@ -25,6 +25,7 @@ class ContactRepository(
     private val dataStore: LauncherDataStore
 ) {
     val contactsFlow: Flow<List<SeniorContact>> = dataStore.contactsFlow
+    val otherContactsFlow: Flow<List<SeniorContact>> = dataStore.otherContactsFlow
 
     val sosRecipientsFlow: Flow<List<SeniorContact>> = dataStore.contactsFlow.map { list ->
         list.filter { it.isSosRecipient }
@@ -91,6 +92,67 @@ class ContactRepository(
             runCatching { File(path).delete() }
         }
         dataStore.saveContacts(current.filterNot { it.id == contactId })
+    }
+
+    /**
+     * Añade o actualiza un contacto secundario (otros contactos) validando sus datos.
+     */
+    suspend fun upsertOtherContact(
+        id: String? = null,
+        name: String,
+        rawPhone: String,
+        photoUri: Uri? = null,
+        existingPhotoPath: String? = null
+    ): Result<SeniorContact> {
+        val error = ContactValidator.validate(name, rawPhone)
+        if (error != null) {
+            return Result.failure(IllegalArgumentException(error))
+        }
+
+        val current = dataStore.otherContactsFlow.first().toMutableList()
+        val isNew = id == null
+        if (isNew && current.size >= ContactValidator.MAX_SECONDARY_CONTACTS) {
+            return Result.failure(
+                IllegalStateException("Máximo ${ContactValidator.MAX_SECONDARY_CONTACTS} otros contactos.")
+            )
+        }
+
+        val contactId = id ?: UUID.randomUUID().toString()
+        val savedPhotoPath = if (photoUri != null) {
+            saveResizedPhoto(contactId, photoUri) ?: existingPhotoPath
+        } else {
+            existingPhotoPath
+        }
+
+        val contact = SeniorContact(
+            id = contactId,
+            name = name.trim(),
+            phone = ContactValidator.normalizePhone(rawPhone),
+            photoPath = savedPhotoPath,
+            isSosRecipient = false
+        )
+
+        val index = current.indexOfFirst { it.id == contactId }
+        if (index >= 0) {
+            current[index] = contact
+        } else {
+            current.add(contact)
+        }
+
+        dataStore.saveOtherContacts(current)
+        return Result.success(contact)
+    }
+
+    /**
+     * Elimina un contacto secundario (otros contactos) y borra su foto local si existe.
+     */
+    suspend fun deleteOtherContact(contactId: String) {
+        val current = dataStore.otherContactsFlow.first()
+        val target = current.firstOrNull { it.id == contactId }
+        target?.photoPath?.let { path ->
+            runCatching { File(path).delete() }
+        }
+        dataStore.saveOtherContacts(current.filterNot { it.id == contactId })
     }
 
     /**
