@@ -207,6 +207,12 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setCustomInCallUiEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            app.dataStore.setCustomInCallUiEnabled(enabled)
+        }
+    }
+
     fun toggleHomeButton(actionId: HomeActionId) {
         viewModelScope.launch {
             val current = config.value.visibleButtons.toMutableSet()

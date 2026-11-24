@@ -52,6 +52,7 @@ class LauncherDataStore(private val context: Context) {
         val OTHER_CONTACTS_JSON = stringPreferencesKey("other_contacts_json")
         val SIMPLE_WHATSAPP_ENABLED = booleanPreferencesKey("simple_whatsapp_enabled")
         val ALLOW_GROUP_REPLY_VOICE = booleanPreferencesKey("allow_group_reply_voice")
+        val CUSTOM_IN_CALL_UI_ENABLED = booleanPreferencesKey("custom_in_call_ui_enabled")
         val SAVED_ALARMS_JSON = stringPreferencesKey("saved_alarms_json")
     }
 
@@ -83,7 +84,8 @@ class LauncherDataStore(private val context: Context) {
             visibleButtons = visibleButtons,
             buttonOrder = fullOrder,
             simpleWhatsAppEnabled = prefs[Keys.SIMPLE_WHATSAPP_ENABLED] ?: true,
-            allowGroupReplyByVoice = prefs[Keys.ALLOW_GROUP_REPLY_VOICE] ?: false
+            allowGroupReplyByVoice = prefs[Keys.ALLOW_GROUP_REPLY_VOICE] ?: false,
+            customInCallUiEnabled = prefs[Keys.CUSTOM_IN_CALL_UI_ENABLED] ?: true
         )
     }
 
@@ -127,6 +129,11 @@ class LauncherDataStore(private val context: Context) {
     /** Permite o bloquea la respuesta por voz en mensajes de grupos de WhatsApp. */
     suspend fun setAllowGroupReplyByVoice(allowed: Boolean) {
         context.launcherDataStore.edit { it[Keys.ALLOW_GROUP_REPLY_VOICE] = allowed }
+    }
+
+    /** Activa o desactiva la pantalla propia simplificada de llamadas entrantes. */
+    suspend fun setCustomInCallUiEnabled(enabled: Boolean) {
+        context.launcherDataStore.edit { it[Keys.CUSTOM_IN_CALL_UI_ENABLED] = enabled }
     }
 
     /** Marca el asistente inicial del cuidador como completado o pendiente. */

@@ -1,5 +1,6 @@
 package com.seniorlauncher
 
+import android.app.NotificationManager
 import android.media.AudioManager
 import com.seniorlauncher.data.model.SeniorContact
 import com.seniorlauncher.domain.CallRingerManager
@@ -62,5 +63,32 @@ class CallRingerManagerTest {
         assertTrue("Debe sonar en modo normal", decisionNormal.ring)
         assertTrue("Debe vibrar en modo normal", decisionNormal.vibrate)
         assertFalse("No necesita bypass de silencio", decisionNormal.bypassSilent)
+    }
+
+    @Test
+    fun `soporte DND respeta silencio para desconocidos pero permite sonar a favoritos`() {
+        val unknownNumber = "699888777"
+        val favoriteNumber = "600123456"
+
+        // Desconocido con DND activo (INTERRUPTION_FILTER_PRIORITY o NONE) no debe sonar
+        val decisionUnknownDnd = CallRingerManager.shouldRing(
+            unknownNumber,
+            favorites,
+            AudioManager.RINGER_MODE_NORMAL,
+            NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        )
+        assertFalse("Desconocido en DND no debe sonar", decisionUnknownDnd.ring)
+        assertFalse("Desconocido en DND no debe vibrar", decisionUnknownDnd.vibrate)
+
+        // Favorito con DND activo SI debe sonar con bypass
+        val decisionFavDnd = CallRingerManager.shouldRing(
+            favoriteNumber,
+            favorites,
+            AudioManager.RINGER_MODE_NORMAL,
+            NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        )
+        assertTrue("Favorito en DND debe sonar", decisionFavDnd.ring)
+        assertTrue("Favorito en DND debe vibrar", decisionFavDnd.vibrate)
+        assertTrue("Favorito en DND debe tener bypassSilent", decisionFavDnd.bypassSilent)
     }
 }

@@ -24,5 +24,6 @@ data class LauncherConfig(
     val visibleButtons: Set<HomeActionId> = HomeActionId.entries.toSet(),
     val buttonOrder: List<HomeActionId> = HomeActionId.entries,
     val simpleWhatsAppEnabled: Boolean = true,
-    val allowGroupReplyByVoice: Boolean = false
+    val allowGroupReplyByVoice: Boolean = false,
+    val customInCallUiEnabled: Boolean = true
 )

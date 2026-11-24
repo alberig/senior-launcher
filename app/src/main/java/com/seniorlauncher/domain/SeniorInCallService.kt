@@ -91,11 +91,17 @@ class SeniorInCallService : InCallService() {
         }
         handleRingingState(call, state)
 
-        // Abrir inmediatamente nuestra pantalla accesible de llamada
-        val intent = Intent(this, InCallActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        // Abrir nuestra pantalla accesible de llamada si está habilitada por el cuidador
+        serviceScope.launch {
+            val app = application as? SeniorLauncherApp
+            val customUiEnabled = app?.dataStore?.configFlow?.first()?.customInCallUiEnabled ?: true
+            if (customUiEnabled) {
+                val intent = Intent(this@SeniorInCallService, InCallActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                runCatching { startActivity(intent) }
+            }
         }
-        runCatching { startActivity(intent) }
     }
 
     override fun onCallRemoved(call: Call) {

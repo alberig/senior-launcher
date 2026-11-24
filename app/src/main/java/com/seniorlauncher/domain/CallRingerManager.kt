@@ -1,5 +1,6 @@
 package com.seniorlauncher.domain
 
+import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -31,18 +32,30 @@ object CallRingerManager {
     private var isPlaying: Boolean = false
 
     /**
-     * Determina si debe sonar o vibrar según el número que llama, los contactos favoritos y el estado del audio.
+     * Determina si debe sonar o vibrar según el número que llama, los contactos favoritos,
+     * el estado del audio y el filtro de No Molestar (Zen mode / interruption filter).
      */
     fun shouldRing(
         phoneNumber: String,
         favoriteContacts: List<SeniorContact>,
-        ringerMode: Int
+        ringerMode: Int,
+        interruptionFilter: Int = NotificationManager.INTERRUPTION_FILTER_ALL
     ): RingDecision {
         val isFavorite = isFavoriteNumber(phoneNumber, favoriteContacts)
-        return when {
-            isFavorite -> RingDecision(ring = true, vibrate = true, bypassSilent = true)
-            ringerMode == AudioManager.RINGER_MODE_NORMAL -> RingDecision(ring = true, vibrate = true, bypassSilent = false)
-            ringerMode == AudioManager.RINGER_MODE_VIBRATE -> RingDecision(ring = false, vibrate = true, bypassSilent = false)
+        if (isFavorite) {
+            return RingDecision(ring = true, vibrate = true, bypassSilent = true)
+        }
+
+        // Si NO es favorito y el teléfono está en modo No Molestar (silencio prioritario/total/alarmas)
+        val isDndActive = interruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                interruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        if (isDndActive) {
+            return RingDecision(ring = false, vibrate = false, bypassSilent = false)
+        }
+
+        return when (ringerMode) {
+            AudioManager.RINGER_MODE_NORMAL -> RingDecision(ring = true, vibrate = true, bypassSilent = false)
+            AudioManager.RINGER_MODE_VIBRATE -> RingDecision(ring = false, vibrate = true, bypassSilent = false)
             else -> RingDecision(ring = false, vibrate = false, bypassSilent = false)
         }
     }
@@ -73,7 +86,9 @@ object CallRingerManager {
 
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         val ringerMode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
-        val decision = shouldRing(phoneNumber, favoriteContacts, ringerMode)
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val interruptionFilter = notificationManager?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL
+        val decision = shouldRing(phoneNumber, favoriteContacts, ringerMode, interruptionFilter)
 
         if (!decision.ring && !decision.vibrate) {
             return
