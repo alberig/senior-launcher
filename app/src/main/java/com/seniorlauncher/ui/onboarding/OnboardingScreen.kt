@@ -2,6 +2,7 @@ package com.seniorlauncher.ui.onboarding
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
@@ -30,8 +32,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,24 +62,38 @@ import kotlinx.coroutines.launch
 fun OnboardingScreen(
     onOpenContactsSetup: () -> Unit,
     onOpenAppsSetup: () -> Unit,
-    onCompleted: () -> Unit
+    onCompleted: () -> Unit,
+    currentStep: Int,
+    onStepChange: (Int) -> Unit
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as SeniorLauncherApp
     val scope = rememberCoroutineScope()
     val extraColors = LocalSeniorColors.current
 
-    var currentStep by remember { mutableIntStateOf(1) }
+    val config by app.dataStore.configFlow.collectAsState(initial = null)
+    val hasPinConfigured = config?.hasPinConfigured == true
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
     var permissionsStatus by remember { mutableStateOf("") }
 
+    // Si el usuario pulsa el botón Atrás del teléfono dentro del asistente, retrocede un paso
+    BackHandler(enabled = currentStep > 1) {
+        onStepChange(currentStep - 1)
+    }
+
     val requiredPermissions = remember {
         arrayOf(
             Manifest.permission.CALL_PHONE,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.READ_CONTACTS,
             Manifest.permission.SEND_SMS,
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.CAMERA
+            Manifest.permission.CAMERA,
+            Manifest.permission.READ_CALENDAR,
+            Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.RECORD_AUDIO
         )
     }
 
@@ -90,7 +106,14 @@ fun OnboardingScreen(
 
     val defaultLauncherLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
-    ) { }
+    ) {
+        if (DefaultLauncherHelper.isDefaultLauncher(context)) {
+            scope.launch {
+                app.dataStore.setOnboardingCompleted(true)
+                onCompleted()
+            }
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -136,6 +159,13 @@ fun OnboardingScreen(
                         OnboardingCard(
                             text = "Este código de 4 números evitará que la persona mayor entre por error en los ajustes."
                         )
+                        if (hasPinConfigured) {
+                            Text(
+                                text = "Ya hay un PIN guardado. Déjalo en blanco para mantenerlo o escribe uno nuevo.",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = SeniorPalette.CallGreen
+                            )
+                        }
                         OutlinedTextField(
                             value = pinInput,
                             onValueChange = {
@@ -144,7 +174,12 @@ fun OnboardingScreen(
                                     pinError = null
                                 }
                             },
-                            label = { Text("PIN de 4 dígitos") },
+                            label = {
+                                Text(
+                                    if (hasPinConfigured) "PIN actual guardado (opcional cambiar)"
+                                    else "PIN de 4 dígitos"
+                                )
+                            },
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                             singleLine = true,
@@ -161,30 +196,24 @@ fun OnboardingScreen(
 
                     3 -> {
                         Text(
-                            text = "Permisos necesarios",
+                            text = "Permisos y Privacidad",
                             style = MaterialTheme.typography.headlineLarge,
                             color = extraColors.accentText
                         )
                         OnboardingCard(
-                            text = "• Teléfono: para llamar directamente a familiares y al 112.\n• SMS y Ubicación: para enviar tu posición si se pulsa EMERGENCIA.\n• Cámara: para hacer fotos."
+                            text = "Inicio Fácil solo te pedirá cada permiso en el momento exacto en que lo vayas a usar (al llamar a un familiar, al tocar el calendario o al configurar el SOS).\n\nAquí no necesitas conceder nada por adelantado. La privacidad y la sencillez son lo primero."
                         )
-                        val allGranted = requiredPermissions.all {
-                            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-                        }
-                        SeniorWideButton(
-                            text = if (allGranted) "Permisos concedidos ✓" else "Conceder permisos",
-                            icon = Icons.Default.Security,
-                            containerColor = SeniorPalette.MessagesBlue,
-                            contentColor = Color.White,
-                            onClick = { permissionsLauncher.launch(requiredPermissions) },
-                            modifier = Modifier.fillMaxWidth(),
-                            minHeight = 72.dp
-                        )
-                        if (permissionsStatus.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = SeniorPalette.CallGreen.copy(alpha = 0.15f),
+                            border = BorderStroke(2.dp, SeniorPalette.CallGreen),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(
-                                text = permissionsStatus,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = SeniorPalette.CallGreen
+                                text = "✓ Sin permisos invasivos previos. Puedes pulsar 'Siguiente' directamente.",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.padding(16.dp)
                             )
                         }
                     }
@@ -234,8 +263,13 @@ fun OnboardingScreen(
                             containerColor = SeniorPalette.CameraPurple,
                             contentColor = Color.White,
                             onClick = {
-                                val intent = DefaultLauncherHelper.createSetDefaultLauncherIntent(context)
-                                defaultLauncherLauncher.launch(intent)
+                                // Guardamos onboardingCompleted = true antes de abrir el selector del sistema,
+                                // porque al elegir nuevo Launcher Android lanza inmediatamente la actividad HOME.
+                                scope.launch {
+                                    app.dataStore.setOnboardingCompleted(true)
+                                    val intent = DefaultLauncherHelper.createSetDefaultLauncherIntent(context)
+                                    defaultLauncherLauncher.launch(intent)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             minHeight = 72.dp
@@ -253,10 +287,10 @@ fun OnboardingScreen(
                 if (currentStep > 1) {
                     SeniorWideButton(
                         text = "Atrás",
-                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
                         containerColor = SeniorPalette.TorchOffSlate,
                         contentColor = Color.White,
-                        onClick = { currentStep-- },
+                        onClick = { onStepChange(currentStep - 1) },
                         modifier = Modifier.weight(0.42f),
                         minHeight = 72.dp
                     )
@@ -270,12 +304,15 @@ fun OnboardingScreen(
                     onClick = {
                         when (currentStep) {
                             2 -> {
-                                if (!PinSecurityHelper.isValidPinFormat(pinInput)) {
+                                if (pinInput.isEmpty() && hasPinConfigured) {
+                                    onStepChange(3)
+                                } else if (!PinSecurityHelper.isValidPinFormat(pinInput)) {
                                     pinError = "El PIN debe tener exactamente 4 números."
                                 } else {
                                     scope.launch {
                                         app.dataStore.setPin(pinInput)
-                                        currentStep = 3
+                                        pinInput = ""
+                                        onStepChange(3)
                                     }
                                 }
                             }
@@ -285,7 +322,7 @@ fun OnboardingScreen(
                                     onCompleted()
                                 }
                             }
-                            else -> currentStep++
+                            else -> onStepChange(currentStep + 1)
                         }
                     },
                     modifier = Modifier.weight(if (currentStep > 1) 0.58f else 1f),
