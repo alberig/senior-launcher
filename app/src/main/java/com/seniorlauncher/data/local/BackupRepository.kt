@@ -38,7 +38,6 @@ class BackupRepository(
             val favorites = contactRepository.contactsFlow.first()
             val others = contactRepository.otherContactsFlow.first()
             val allowedApps = dataStore.allowedAppsFlow.first()
-            val messages = whatsAppRepository.messagesFlow.first()
             val alarms = dataStore.savedAlarmsFlow.first()
             val (pinHash, pinSalt) = dataStore.getPinSecurityData()
 
@@ -57,7 +56,7 @@ class BackupRepository(
                 allowGroupReplyByVoice = config.allowGroupReplyByVoice,
                 favoriteContacts = favorites,
                 otherContacts = others,
-                whatsAppMessages = messages,
+                whatsAppMessages = emptyList(), // Por privacidad, se excluyen los mensajes de la copia de seguridad JSON
                 savedAlarms = alarms
             )
 
