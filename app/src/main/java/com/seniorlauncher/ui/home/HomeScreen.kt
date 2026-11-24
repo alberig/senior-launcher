@@ -1,8 +1,16 @@
 package com.seniorlauncher.ui.home
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.CallLog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,22 +24,30 @@ import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.ui.res.painterResource
+import com.seniorlauncher.R
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seniorlauncher.data.model.HomeActionId
+import com.seniorlauncher.domain.MissedCallsReader
 import com.seniorlauncher.ui.components.HeaderBar
 import com.seniorlauncher.ui.components.SeniorConfirmDialog
+import com.seniorlauncher.ui.components.SeniorHoldEmergencyButton
 import com.seniorlauncher.ui.components.SeniorTileButton
 import com.seniorlauncher.ui.components.SeniorWideButton
 import com.seniorlauncher.ui.theme.SeniorPalette
@@ -39,9 +55,10 @@ import com.seniorlauncher.ui.theme.SeniorPalette
 private data class HomeTileSpec(
     val id: HomeActionId,
     val label: String,
-    val icon: ImageVector,
+    val icon: Any, // ImageVector or Painter
     val containerColor: Color,
     val contentColor: Color = Color.White,
+    val badgeText: String? = null,
     val onClick: () -> Unit
 )
 
@@ -49,7 +66,8 @@ private data class HomeTileSpec(
  * Pantalla principal de Inicio Fácil.
  * - Una sola pantalla sin scroll.
  * - Bloquea el botón atrás para no salir accidentalmente del launcher.
- * - Cuadrícula de 2 columnas con hasta 6 botones grandes y de colores diferenciados.
+ * - Cuadrícula de 2 columnas con hasta 6 botones grandes y avisos estáticos de llamadas perdidas,
+ *   mensajes de WhatsApp y avisos de Instagram.
  * - Barra inferior fija con EMERGENCIA y Ayuda.
  */
 @Composable
@@ -58,14 +76,73 @@ fun HomeScreen(
     onOpenContacts: () -> Unit,
     onOpenAllowedApps: () -> Unit,
     onOpenSos: () -> Unit,
-    onOpenHelp: () -> Unit
+    onOpenHelp: () -> Unit,
+    onOpenAlarm: () -> Unit = {},
+    onOpenWhatsApp: () -> Unit = { viewModel.openMessages() },
+    onOpenCalendar: () -> Unit = {}
 ) {
-    // Impedir que el botón Atrás saque al usuario del launcher
     BackHandler(enabled = true) { }
+
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val config by viewModel.config.collectAsStateWithLifecycle()
     val batteryStatus by viewModel.batteryStatus.collectAsStateWithLifecycle()
+    val notificationCounts by viewModel.notificationCounts.collectAsStateWithLifecycle()
+    val missedCallsFromLog by viewModel.missedCallsCount.collectAsStateWithLifecycle()
     val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+    // Actualizar contadores al volver a la pantalla principal (ON_RESUME)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshBadges()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Escuchar en tiempo real cambios en el registro de llamadas (CallLog)
+    DisposableEffect(Unit) {
+        if (!MissedCallsReader.hasCallLogPermission(context)) {
+            return@DisposableEffect onDispose { }
+        }
+        val callLogObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                viewModel.refreshBadges()
+            }
+        }
+        runCatching {
+            context.contentResolver.registerContentObserver(
+                CallLog.Calls.CONTENT_URI,
+                true,
+                callLogObserver
+            )
+        }
+        onDispose {
+            runCatching { context.contentResolver.unregisterContentObserver(callLogObserver) }
+        }
+    }
+
+    val totalMissedCalls = maxOf(missedCallsFromLog, notificationCounts.missedCallNotificationCount)
+    val callBadgeText = when {
+        totalMissedCalls == 1 -> "1 perdida"
+        totalMissedCalls > 1 -> "$totalMissedCalls perdidas"
+        else -> null
+    }
+
+    val whatsAppBadgeText = when (val c = notificationCounts.whatsAppCount) {
+        0 -> null
+        1 -> "1 nuevo"
+        else -> "$c nuevos"
+    }
+
+    val instagramBadgeText = when (val c = notificationCounts.instagramCount) {
+        0 -> null
+        1 -> "1 aviso"
+        else -> "$c avisos"
+    }
 
     val allTiles = listOf(
         HomeTileSpec(
@@ -73,14 +150,16 @@ fun HomeScreen(
             label = "Llamar",
             icon = Icons.Default.Call,
             containerColor = SeniorPalette.CallGreen,
+            badgeText = callBadgeText,
             onClick = onOpenContacts
         ),
         HomeTileSpec(
             id = HomeActionId.MESSAGES,
             label = "WhatsApp",
-            icon = Icons.AutoMirrored.Filled.Message,
-            containerColor = SeniorPalette.MessagesBlue,
-            onClick = viewModel::openMessages
+            icon = painterResource(id = R.drawable.ic_whatsapp),
+            containerColor = SeniorPalette.WhatsAppGreen,
+            badgeText = whatsAppBadgeText,
+            onClick = onOpenWhatsApp
         ),
         HomeTileSpec(
             id = HomeActionId.CAMERA,
@@ -99,20 +178,29 @@ fun HomeScreen(
         HomeTileSpec(
             id = HomeActionId.INSTAGRAM,
             label = "Instagram",
-            icon = Icons.Default.PhotoCamera,
+            icon = painterResource(id = R.drawable.ic_instagram),
             containerColor = SeniorPalette.InstagramMagenta,
+            badgeText = instagramBadgeText,
             onClick = viewModel::openInstagram
         ),
         HomeTileSpec(
             id = HomeActionId.APPS,
             label = "Mis Apps",
             icon = Icons.Default.Apps,
-            containerColor = SeniorPalette.AppsTeal,
+            containerColor = SeniorPalette.AppsBlue,
             onClick = onOpenAllowedApps
         )
     )
 
-    val visibleTiles = allTiles.filter { it.id in config.visibleButtons }
+    val tileById = allTiles.associateBy { it.id }
+    val orderedIds = config?.buttonOrder ?: HomeActionId.entries
+    val visibleButtons = config?.visibleButtons ?: HomeActionId.entries.toSet()
+    val visibleTiles = orderedIds
+        .filter { it in visibleButtons }
+        .mapNotNull { tileById[it] }
+
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val isLargeFontMode = fontScale >= 1.5f
     val rows = visibleTiles.chunked(2)
 
     Surface(
@@ -126,38 +214,69 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            HeaderBar(batteryStatus = batteryStatus)
+            HeaderBar(
+                batteryStatus = batteryStatus,
+                onOpenAlarm = onOpenAlarm,
+                onOpenCalendar = onOpenCalendar
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Cuadrícula central de 2 columnas adaptativa sin scroll
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                rows.forEach { rowTiles ->
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        rowTiles.forEach { tile ->
-                            SeniorTileButton(
-                                text = tile.label,
-                                icon = tile.icon,
-                                containerColor = tile.containerColor,
-                                contentColor = tile.contentColor,
-                                onClick = tile.onClick,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                            )
-                        }
-                        if (rowTiles.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
+            // Cuadrícula central:
+            // - A escala normal (< 1.5): 2 columnas sin scroll para no desorientar.
+            // - Con fontScale alto (>= 1.5): 1 columna con scroll cómodo, con EMERGENCIA y Ayuda siempre fijas abajo.
+            if (isLargeFontMode) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 6.dp)
+                ) {
+                    items(visibleTiles, key = { it.id.name }) { tile ->
+                        SeniorTileButton(
+                            text = tile.label,
+                            icon = tile.icon,
+                            containerColor = tile.containerColor,
+                            contentColor = tile.contentColor,
+                            badgeText = tile.badgeText,
+                            onClick = tile.onClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 82.dp)
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rows.forEach { rowTiles ->
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rowTiles.forEach { tile ->
+                                SeniorTileButton(
+                                    text = tile.label,
+                                    icon = tile.icon,
+                                    containerColor = tile.containerColor,
+                                    contentColor = tile.contentColor,
+                                    badgeText = tile.badgeText,
+                                    onClick = tile.onClick,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxSize()
+                                )
+                            }
+                            if (rowTiles.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -165,20 +284,19 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Barra inferior fija: EMERGENCIA (64%) + Ayuda (36%)
+            // Barra inferior fija: EMERGENCIA (mantener pulsado 3s) + Ayuda
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SeniorWideButton(
-                    text = "EMERGENCIA",
+                SeniorHoldEmergencyButton(
+                    onTriggerEmergency = onOpenSos,
+                    holdSecondsRequired = 3,
                     icon = Icons.Default.Warning,
                     containerColor = SeniorPalette.EmergencyRed,
                     contentColor = Color.White,
-                    onClick = onOpenSos,
-                    modifier = Modifier.weight(0.64f),
-                    minHeight = 76.dp,
-                    accessibilityDescription = "Botón de emergencia SOS"
+                    modifier = Modifier.weight(0.66f),
+                    minHeight = 76.dp
                 )
                 SeniorWideButton(
                     text = "Ayuda",
@@ -186,24 +304,22 @@ fun HomeScreen(
                     containerColor = SeniorPalette.HelpBlue,
                     contentColor = Color.White,
                     onClick = onOpenHelp,
-                    modifier = Modifier.weight(0.36f),
-                    minHeight = 76.dp,
-                    accessibilityDescription = "Necesitas ayuda"
+                    modifier = Modifier.weight(0.34f),
+                    minHeight = 76.dp
                 )
             }
         }
+    }
 
-        feedbackMessage?.let { msg ->
-            SeniorConfirmDialog(
-                title = "Aviso",
-                message = msg,
-                confirmText = "Entendido",
-                cancelText = "Cerrar",
-                confirmIcon = Icons.Default.Info,
-                confirmColor = SeniorPalette.MessagesBlue,
-                onConfirm = viewModel::dismissFeedback,
-                onDismiss = viewModel::dismissFeedback
-            )
-        }
+    feedbackMessage?.let { message ->
+        SeniorConfirmDialog(
+            title = "Aviso",
+            message = message,
+            confirmText = "Entendido",
+            cancelText = "Cerrar",
+            confirmIcon = Icons.Default.Info,
+            onConfirm = viewModel::dismissFeedback,
+            onDismiss = viewModel::dismissFeedback
+        )
     }
 }
