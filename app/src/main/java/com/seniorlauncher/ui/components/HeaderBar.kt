@@ -196,7 +196,7 @@ fun HeaderBar(
             Text(
                 text = timeText,
                 style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = if (fontScale > 1.5f) 38.sp else 46.sp
+                    fontSize = 46.sp
                 ),
                 color = extraColors.accentText,
                 maxLines = 1
@@ -224,7 +224,7 @@ fun HeaderBar(
                     Text(
                         text = "$batteryPercent%",
                         style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = if (fontScale > 1.5f) 21.sp else 26.sp,
+                            fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold
                         ),
                         color = batteryContentColor,
@@ -243,7 +243,7 @@ fun HeaderBar(
             Text(
                 text = dateText,
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = if (fontScale > 1.5f) 18.sp else 22.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
@@ -283,7 +283,7 @@ fun HeaderBar(
                 Text(
                     text = "Alarma",
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = if (fontScale > 1.5f) 17.sp else 20.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = Color.White,
@@ -296,7 +296,7 @@ fun HeaderBar(
             Text(
                 text = "Batería baja: conecta el cargador",
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = if (fontScale > 1.5f) 18.sp else 21.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.Bold
                 ),
                 color = SeniorPalette.BatteryLowBg
@@ -332,7 +332,7 @@ private fun AgendaBanner(
         Color(0xFFFFF8E1) // Fondo crema cálido de alto contraste con texto negro
     }
 
-    val textSize = if (fontScale > 1.5f) 18.sp else 22.sp
+    val textSize = 22.sp
 
     Surface(
         color = bannerBg,

@@ -132,7 +132,7 @@ fun CalendarEventsScreen(
             Text(
                 text = "Tus Citas",
                 style = MaterialTheme.typography.headlineLarge.copy(
-                    fontSize = if (fontScale > 1.5f) 26.sp else 32.sp,
+                    fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold
                 ),
                 color = extraColors.accentText,
@@ -141,9 +141,7 @@ fun CalendarEventsScreen(
 
             when {
                 !hasCalendarPerm -> {
-                    CalendarNoPermissionContent(
-                        fontScale = fontScale
-                    )
+                    CalendarNoPermissionContent()
                 }
 
                 isLoading -> {
@@ -156,7 +154,7 @@ fun CalendarEventsScreen(
                         Text(
                             text = "Buscando tus citas...",
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = if (fontScale > 1.5f) 20.sp else 24.sp,
+                                fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onBackground
@@ -165,7 +163,7 @@ fun CalendarEventsScreen(
                 }
 
                 events.isEmpty() -> {
-                    CalendarEmptyContent(fontScale = fontScale)
+                    CalendarEmptyContent()
                 }
 
                 else -> {
@@ -230,7 +228,7 @@ private fun CalendarEventItemCard(
                         text = if (event.isTomorrow) "MAÑANA" else "HOY",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Black,
-                            fontSize = if (fontScale > 1.5f) 15.sp else 18.sp
+                            fontSize = 18.sp
                         ),
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -242,9 +240,9 @@ private fun CalendarEventItemCard(
             Text(
                 text = event.title,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = if (fontScale > 1.5f) 22.sp else 28.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    lineHeight = if (fontScale > 1.5f) 28.sp else 34.sp
+                    lineHeight = 34.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -263,7 +261,7 @@ private fun CalendarEventItemCard(
                 Text(
                     text = event.formattedText,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = if (fontScale > 1.5f) 18.sp else 22.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.onSurface
@@ -285,7 +283,7 @@ private fun CalendarEventItemCard(
                     Text(
                         text = event.location,
                         style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = if (fontScale > 1.5f) 18.sp else 22.sp,
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Medium
                         ),
                         color = MaterialTheme.colorScheme.onSurface
@@ -308,7 +306,7 @@ private fun CalendarEventItemCard(
                     Text(
                         text = event.description,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = if (fontScale > 1.5f) 16.sp else 20.sp
+                            fontSize = 20.sp
                         ),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                     )
@@ -319,7 +317,7 @@ private fun CalendarEventItemCard(
 }
 
 @Composable
-private fun CalendarEmptyContent(fontScale: Float) {
+private fun CalendarEmptyContent() {
     val extraColors = LocalSeniorColors.current
 
     Column(
@@ -338,7 +336,7 @@ private fun CalendarEmptyContent(fontScale: Float) {
         Text(
             text = "No tienes citas ni eventos previstos para hoy ni para mañana.",
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = if (fontScale > 1.5f) 20.sp else 24.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             ),
             color = MaterialTheme.colorScheme.onBackground,
@@ -348,9 +346,7 @@ private fun CalendarEmptyContent(fontScale: Float) {
 }
 
 @Composable
-private fun CalendarNoPermissionContent(
-    fontScale: Float
-) {
+private fun CalendarNoPermissionContent() {
     val extraColors = LocalSeniorColors.current
 
     Column(
@@ -369,7 +365,7 @@ private fun CalendarNoPermissionContent(
         Text(
             text = "El calendario no está activado todavía.\nPídele a tu familiar que lo active en el Modo Cuidador.",
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = if (fontScale > 1.5f) 20.sp else 24.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             ),
             color = MaterialTheme.colorScheme.onBackground,

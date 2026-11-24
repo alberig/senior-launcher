@@ -71,13 +71,14 @@ fun SeniorTileButton(
 ) {
     val context = LocalContext.current
     val fontScale = LocalDensity.current.fontScale
-    // En escalas de fuente muy altas (ej. 2.0x) o cuando hay etiqueta de aviso, ajustamos el icono
+    // En escalas de fuente muy altas o cuando hay etiqueta de aviso, el icono reduce ligeramente su tamaño
+    // para dejar espacio completo al texto grande sin recortarlo ni truncarlo
     val iconSize = when {
         badgeText != null || fontScale > 1.5f -> 30.dp
         else -> 38.dp
     }
-    val effectiveTextSize = if (fontScale > 1.6f) 18.sp else 22.sp
-    val badgeFontSize = if (fontScale > 1.5f) 13.sp else 15.sp
+    val effectiveTextSize = 22.sp
+    val badgeFontSize = 15.sp
 
     Button(
         onClick = {
@@ -178,13 +179,7 @@ fun SeniorWideButton(
     borderColor: Color = LocalSeniorColors.current.border
 ) {
     val context = LocalContext.current
-    val fontScale = LocalDensity.current.fontScale
-    // Limitamos el crecimiento visual en botones horizontales estrechos para evitar cortes en fontScale 2.0
-    val effectiveTextSize = when {
-        fontScale >= 1.8f -> 13.sp
-        fontScale >= 1.3f -> 15.sp
-        else -> 17.sp
-    }
+    val effectiveTextSize = 17.sp
 
     Button(
         onClick = {
@@ -214,7 +209,7 @@ fun SeniorWideButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(if (fontScale > 1.5f) 24.dp else 26.dp),
+                    modifier = Modifier.size(26.dp),
                     tint = contentColor
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -253,11 +248,7 @@ fun SeniorHoldEmergencyButton(
     val fontScale = LocalDensity.current.fontScale
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val effectiveTextSize = when {
-        isPressed -> if (fontScale > 1.5f) 16.sp else 18.sp
-        fontScale > 1.5f -> 16.sp
-        else -> 19.sp
-    }
+    val effectiveTextSize = 18.sp
 
     var remainingHoldSeconds by remember { mutableIntStateOf(holdSecondsRequired) }
     var showShortTapHint by remember { mutableStateOf(false) }
