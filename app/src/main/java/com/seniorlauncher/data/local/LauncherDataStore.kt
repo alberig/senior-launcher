@@ -43,7 +43,6 @@ class LauncherDataStore(private val context: Context) {
         val PIN_SALT = stringPreferencesKey("pin_salt")
         val PIN_FAILED_ATTEMPTS = intPreferencesKey("pin_failed_attempts")
         val PIN_LOCKOUT_UNTIL = longPreferencesKey("pin_lockout_until")
-        val PIN_RECOVERY_CODE = stringPreferencesKey("pin_recovery_code")
         val LAST_MISSED_CALLS_CLEARED = longPreferencesKey("last_missed_calls_cleared")
         val VISIBLE_HOME_BUTTONS = stringSetPreferencesKey("visible_home_buttons")
         val HOME_BUTTON_ORDER = stringPreferencesKey("home_button_order")
@@ -192,38 +191,23 @@ class LauncherDataStore(private val context: Context) {
     }
 
     /**
-     * Configura o actualiza el PIN de 4 dígitos generando una nueva sal aleatoria
-     * y un código de recuperación de 6 dígitos que devuelve para apuntar en papel.
+     * Configura o actualiza el PIN de 4 dígitos generando una nueva sal aleatoria.
      */
-    suspend fun setPin(newPin: String): String {
+    suspend fun setPin(newPin: String) {
         require(PinSecurityHelper.isValidPinFormat(newPin)) {
             "El PIN debe tener exactamente 4 dígitos."
         }
         val salt = PinSecurityHelper.generateSalt()
         val hash = PinSecurityHelper.hashPin(newPin, salt)
-        val recoveryCode = PinSecurityHelper.generateRecoveryCode()
 
         context.launcherDataStore.edit { prefs ->
             prefs[Keys.PIN_SALT] = salt
             prefs[Keys.PIN_HASH] = hash
-            prefs[Keys.PIN_RECOVERY_CODE] = recoveryCode
+            // Limpieza segura de la clave antigua de recuperación si existía previamente
+            prefs.remove(stringPreferencesKey("pin_recovery_code"))
             prefs[Keys.PIN_FAILED_ATTEMPTS] = 0
             prefs[Keys.PIN_LOCKOUT_UNTIL] = 0L
         }
-        return recoveryCode
-    }
-
-    /**
-     * Restablece el PIN usando el código de recuperación de 6 dígitos.
-     */
-    suspend fun resetPinWithRecoveryCode(inputRecoveryCode: String, newPin: String): Boolean {
-        if (!PinSecurityHelper.isValidPinFormat(newPin)) return false
-        val prefs = context.launcherDataStore.data.first()
-        val storedRecovery = prefs[Keys.PIN_RECOVERY_CODE] ?: return false
-        if (storedRecovery.trim() != inputRecoveryCode.trim()) return false
-
-        setPin(newPin)
-        return true
     }
 
     /**

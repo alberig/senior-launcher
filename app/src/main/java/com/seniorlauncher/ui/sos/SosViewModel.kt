@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.seniorlauncher.SeniorLauncherApp
 import com.seniorlauncher.domain.CallManager
 import com.seniorlauncher.domain.LocationSosHelper
+import com.seniorlauncher.domain.RecipientSmsStatus
+import com.seniorlauncher.domain.SmsDeliveryStatus
 import com.seniorlauncher.util.vibrateSoftly
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -25,7 +27,8 @@ sealed interface SosUiState {
     data class Triggered(
         val callStatus: String,
         val smsStatus: String,
-        val emergencyNumber: String = "112"
+        val emergencyNumber: String = "112",
+        val recipientStatuses: List<RecipientSmsStatus> = emptyList()
     ) : SosUiState
 }
 
@@ -47,6 +50,21 @@ class SosViewModel(application: Application) : AndroidViewModel(application) {
 
     private var countdownJob: Job? = null
     private var locationJob: kotlinx.coroutines.Deferred<Location?>? = null
+    private var statusObservationJob: Job? = null
+
+    init {
+        // Observar en tiempo real los cambios de estado emitidos por LocationSosHelper.liveRecipientStatuses
+        statusObservationJob = viewModelScope.launch {
+            LocationSosHelper.liveRecipientStatuses.collect { statuses ->
+                val current = _uiState.value
+                if (current is SosUiState.Triggered) {
+                    _uiState.value = current.copy(
+                        recipientStatuses = statuses
+                    )
+                }
+            }
+        }
+    }
 
     fun startCountdown() {
         countdownJob?.cancel()
@@ -96,7 +114,8 @@ class SosViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = SosUiState.Triggered(
             callStatus = initialCallStatus,
             smsStatus = "Enviando aviso de ayuda a tus familiares...",
-            emergencyNumber = emergencyNumber
+            emergencyNumber = emergencyNumber,
+            recipientStatuses = LocationSosHelper.liveRecipientStatuses.value
         )
 
         // Lanzar el envío de SMS en paralelo y en segundo plano sin retrasar el 112
@@ -108,11 +127,13 @@ class SosViewModel(application: Application) : AndroidViewModel(application) {
                 prefetchedLocation = location
             )
 
-            _uiState.value = SosUiState.Triggered(
-                callStatus = initialCallStatus,
-                smsStatus = smsResult.statusMessage,
-                emergencyNumber = emergencyNumber
-            )
+            val current = _uiState.value
+            if (current is SosUiState.Triggered) {
+                _uiState.value = current.copy(
+                    smsStatus = smsResult.statusMessage,
+                    recipientStatuses = smsResult.recipientStatuses.ifEmpty { current.recipientStatuses }
+                )
+            }
         }
     }
 

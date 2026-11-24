@@ -52,7 +52,8 @@ data class RecipientSmsStatus(
     val phoneNumber: String,
     val status: SmsDeliveryStatus,
     val statusText: String,
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val sosSessionId: String = ""
 )
 
 /**
@@ -63,7 +64,8 @@ data class SosSmsResult(
     val failedCount: Int,
     val includedLocation: Boolean,
     val statusMessage: String,
-    val recipientStatuses: List<RecipientSmsStatus> = emptyList()
+    val recipientStatuses: List<RecipientSmsStatus> = emptyList(),
+    val sosSessionId: String = ""
 )
 
 /**
@@ -73,9 +75,12 @@ data class SosSmsResult(
 class SosSmsStatusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         val action = intent?.action ?: return
+        val sessionId = intent.getStringExtra(EXTRA_SESSION_ID).orEmpty()
         val phone = intent.getStringExtra(EXTRA_PHONE).orEmpty()
         val name = intent.getStringExtra(EXTRA_NAME).orEmpty()
         val isDelivery = intent.getBooleanExtra(EXTRA_IS_DELIVERY, false)
+        val partIndex = intent.getIntExtra(EXTRA_PART_INDEX, 0)
+        val totalParts = intent.getIntExtra(EXTRA_TOTAL_PARTS, 1)
 
         val newStatus = when {
             isDelivery -> {
@@ -88,19 +93,32 @@ class SosSmsStatusReceiver : BroadcastReceiver() {
 
         val text = when (newStatus) {
             SmsDeliveryStatus.SENT -> "SMS enviado a la red"
-            SmsDeliveryStatus.DELIVERED -> "SMS entregado en el móvil de $name"
-            SmsDeliveryStatus.ERROR -> "Error al enviar/entregar SMS a $name"
-            else -> "Estado desconocido"
+            SmsDeliveryStatus.DELIVERED -> "SMS entregado"
+            SmsDeliveryStatus.ERROR -> if (isDelivery) "Fallo de entrega por el operador" else "Error al enviar a la red"
+            SmsDeliveryStatus.PENDING -> "Pendiente de envío..."
+            SmsDeliveryStatus.UNKNOWN -> "Estado desconocido"
         }
 
-        LocationSosHelper.updateRecipientStatus(name, phone, newStatus, text)
+        LocationSosHelper.updateRecipientStatus(
+            sessionId = sessionId,
+            name = name,
+            phone = phone,
+            status = newStatus,
+            text = text,
+            isDelivery = isDelivery,
+            partIndex = partIndex,
+            totalParts = totalParts
+        )
     }
 
     companion object {
         const val ACTION_SMS_STATUS = "com.seniorlauncher.SMS_STATUS_NOTIFICATION"
+        const val EXTRA_SESSION_ID = "extra_session_id"
         const val EXTRA_PHONE = "extra_phone"
         const val EXTRA_NAME = "extra_name"
         const val EXTRA_IS_DELIVERY = "extra_is_delivery"
+        const val EXTRA_PART_INDEX = "extra_part_index"
+        const val EXTRA_TOTAL_PARTS = "extra_total_parts"
     }
 }
 
@@ -119,13 +137,83 @@ object LocationSosHelper {
     val liveRecipientStatuses: StateFlow<List<RecipientSmsStatus>> = _liveRecipientStatuses.asStateFlow()
 
     private val statusMap = ConcurrentHashMap<String, RecipientSmsStatus>()
+    // Estructuras para tracking multipart: Key = "sessionId_phone" -> Set de partes confirmadas
+    private val sentPartsMap = ConcurrentHashMap<String, MutableSet<Int>>()
+    private val deliveredPartsMap = ConcurrentHashMap<String, MutableSet<Int>>()
 
-    internal fun updateRecipientStatus(name: String, phone: String, status: SmsDeliveryStatus, text: String) {
+    @Volatile
+    var activeSessionId: String = ""
+        internal set
+
+    internal fun resetStatus() {
+        statusMap.clear()
+        sentPartsMap.clear()
+        deliveredPartsMap.clear()
+        _liveRecipientStatuses.value = emptyList()
+    }
+
+    internal fun updateRecipientStatus(
+        sessionId: String,
+        name: String,
+        phone: String,
+        status: SmsDeliveryStatus,
+        text: String,
+        isDelivery: Boolean = false,
+        partIndex: Int = 0,
+        totalParts: Int = 1
+    ) {
+        // Ignorar callbacks pertenecientes a una sesión SOS anterior
+        if (sessionId.isNotEmpty() && activeSessionId.isNotEmpty() && sessionId != activeSessionId) {
+            return
+        }
+
+        val partKey = "${sessionId}_$phone"
+
+        val resolvedStatus: SmsDeliveryStatus
+        val resolvedText: String
+
+        if (status == SmsDeliveryStatus.PENDING) {
+            resolvedStatus = SmsDeliveryStatus.PENDING
+            resolvedText = text
+        } else if (status == SmsDeliveryStatus.ERROR) {
+            resolvedStatus = SmsDeliveryStatus.ERROR
+            resolvedText = text
+        } else if (isDelivery) {
+            val parts = deliveredPartsMap.computeIfAbsent(partKey) { ConcurrentHashMap.newKeySet() }
+            parts.add(partIndex)
+            if (parts.size >= totalParts) {
+                resolvedStatus = SmsDeliveryStatus.DELIVERED
+                resolvedText = "SMS entregado en el móvil"
+            } else {
+                // Sigue en SENT hasta que todas las partes sean entregadas
+                val current = statusMap[phone]
+                resolvedStatus = current?.status ?: SmsDeliveryStatus.SENT
+                resolvedText = current?.statusText ?: "Enviado a la red (entregando partes ${parts.size}/$totalParts)..."
+            }
+        } else {
+            // Callback de SENT
+            val parts = sentPartsMap.computeIfAbsent(partKey) { ConcurrentHashMap.newKeySet() }
+            parts.add(partIndex)
+            val current = statusMap[phone]
+            // Si ya estaba DELIVERED, no lo degradamos a SENT
+            if (current?.status == SmsDeliveryStatus.DELIVERED) {
+                resolvedStatus = SmsDeliveryStatus.DELIVERED
+                resolvedText = current.statusText
+            } else if (parts.size >= totalParts) {
+                resolvedStatus = SmsDeliveryStatus.SENT
+                resolvedText = "SMS enviado a la red"
+            } else {
+                resolvedStatus = SmsDeliveryStatus.PENDING
+                resolvedText = "Enviando partes ${parts.size}/$totalParts a la red..."
+            }
+        }
+
         val entry = RecipientSmsStatus(
             recipientName = name,
             phoneNumber = phone,
-            status = status,
-            statusText = text
+            status = resolvedStatus,
+            statusText = resolvedText,
+            sosSessionId = sessionId
         )
         statusMap[phone] = entry
         _liveRecipientStatuses.value = statusMap.values.toList()
@@ -258,15 +346,24 @@ object LocationSosHelper {
         val location = prefetchedLocation ?: fetchLocation(context)
         val messageBody = buildSosMessage(location)
 
+        val sessionId = UUID.randomUUID().toString()
+        activeSessionId = sessionId
+
         statusMap.clear()
+        sentPartsMap.clear()
+        deliveredPartsMap.clear()
+
         recipients.forEach { contact ->
-            updateRecipientStatus(
-                contact.name,
-                contact.phone,
-                SmsDeliveryStatus.PENDING,
-                "Enviando..."
+            val entry = RecipientSmsStatus(
+                recipientName = contact.name,
+                phoneNumber = contact.phone,
+                status = SmsDeliveryStatus.PENDING,
+                statusText = "Pendiente de envío...",
+                sosSessionId = sessionId
             )
+            statusMap[contact.phone] = entry
         }
+        _liveRecipientStatuses.value = statusMap.values.toList()
 
         // Disparamos el envío a cada destinatario en paralelo mediante corrutinas de IO
         withContext(Dispatchers.IO) {
@@ -274,21 +371,22 @@ object LocationSosHelper {
 
             val deferredJobs = recipients.map { contact ->
                 async {
-                    sendSingleSmsWithStatus(context, smsManager, contact, messageBody)
+                    sendSingleSmsWithStatus(context, smsManager, contact, messageBody, sessionId)
                 }
             }
             deferredJobs.awaitAll()
         }
 
         val names = recipients.joinToString(", ") { it.name }
-        val statusMessage = "Aviso de ayuda enviado a $names."
+        val statusMessage = "Enviando aviso de ayuda a $names..."
 
         return SosSmsResult(
             sentCount = recipients.size,
             failedCount = 0,
             includedLocation = isLocationValid(location),
             statusMessage = statusMessage,
-            recipientStatuses = statusMap.values.toList()
+            recipientStatuses = statusMap.values.toList(),
+            sosSessionId = sessionId
         )
     }
 
@@ -296,54 +394,93 @@ object LocationSosHelper {
         context: Context,
         smsManager: SmsManager,
         contact: SeniorContact,
-        messageBody: String
+        messageBody: String,
+        sessionId: String
     ) {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-        // Intent explícito para SosSmsStatusReceiver declarado en AndroidManifest.xml
-        val sentIntent = PendingIntent.getBroadcast(
-            context,
-            contact.phone.hashCode(),
-            Intent(context, SosSmsStatusReceiver::class.java).apply {
-                action = SosSmsStatusReceiver.ACTION_SMS_STATUS
-                putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
-                putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
-                putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, false)
-            },
-            flags
-        )
-
-        val deliveryIntent = PendingIntent.getBroadcast(
-            context,
-            contact.phone.hashCode() + 1,
-            Intent(context, SosSmsStatusReceiver::class.java).apply {
-                action = SosSmsStatusReceiver.ACTION_SMS_STATUS
-                putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
-                putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
-                putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, true)
-            },
-            flags
-        )
-
         runCatching {
             val parts = smsManager.divideMessage(messageBody)
-            if (parts.size > 1) {
-                val sentIntents = ArrayList<PendingIntent>(parts.size).apply {
-                    repeat(parts.size) { add(sentIntent) }
+            val totalParts = parts.size
+
+            if (totalParts > 1) {
+                val sentIntents = ArrayList<PendingIntent>(totalParts)
+                val delivIntents = ArrayList<PendingIntent>(totalParts)
+
+                for (i in 0 until totalParts) {
+                    val sentIntent = PendingIntent.getBroadcast(
+                        context,
+                        (contact.phone.hashCode() * 31 + i) and 0x7FFFFFFF,
+                        Intent(context, SosSmsStatusReceiver::class.java).apply {
+                            action = SosSmsStatusReceiver.ACTION_SMS_STATUS
+                            putExtra(SosSmsStatusReceiver.EXTRA_SESSION_ID, sessionId)
+                            putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
+                            putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
+                            putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, false)
+                            putExtra(SosSmsStatusReceiver.EXTRA_PART_INDEX, i)
+                            putExtra(SosSmsStatusReceiver.EXTRA_TOTAL_PARTS, totalParts)
+                        },
+                        flags
+                    )
+                    val delivIntent = PendingIntent.getBroadcast(
+                        context,
+                        (contact.phone.hashCode() * 31 + i + 1000) and 0x7FFFFFFF,
+                        Intent(context, SosSmsStatusReceiver::class.java).apply {
+                            action = SosSmsStatusReceiver.ACTION_SMS_STATUS
+                            putExtra(SosSmsStatusReceiver.EXTRA_SESSION_ID, sessionId)
+                            putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
+                            putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
+                            putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, true)
+                            putExtra(SosSmsStatusReceiver.EXTRA_PART_INDEX, i)
+                            putExtra(SosSmsStatusReceiver.EXTRA_TOTAL_PARTS, totalParts)
+                        },
+                        flags
+                    )
+                    sentIntents.add(sentIntent)
+                    delivIntents.add(delivIntent)
                 }
-                val delivIntents = ArrayList<PendingIntent>(parts.size).apply {
-                    repeat(parts.size) { add(deliveryIntent) }
-                }
+
                 smsManager.sendMultipartTextMessage(contact.phone, null, parts, sentIntents, delivIntents)
             } else {
+                val sentIntent = PendingIntent.getBroadcast(
+                    context,
+                    contact.phone.hashCode() and 0x7FFFFFFF,
+                    Intent(context, SosSmsStatusReceiver::class.java).apply {
+                        action = SosSmsStatusReceiver.ACTION_SMS_STATUS
+                        putExtra(SosSmsStatusReceiver.EXTRA_SESSION_ID, sessionId)
+                        putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
+                        putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
+                        putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, false)
+                        putExtra(SosSmsStatusReceiver.EXTRA_PART_INDEX, 0)
+                        putExtra(SosSmsStatusReceiver.EXTRA_TOTAL_PARTS, 1)
+                    },
+                    flags
+                )
+
+                val deliveryIntent = PendingIntent.getBroadcast(
+                    context,
+                    (contact.phone.hashCode() + 1) and 0x7FFFFFFF,
+                    Intent(context, SosSmsStatusReceiver::class.java).apply {
+                        action = SosSmsStatusReceiver.ACTION_SMS_STATUS
+                        putExtra(SosSmsStatusReceiver.EXTRA_SESSION_ID, sessionId)
+                        putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
+                        putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
+                        putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, true)
+                        putExtra(SosSmsStatusReceiver.EXTRA_PART_INDEX, 0)
+                        putExtra(SosSmsStatusReceiver.EXTRA_TOTAL_PARTS, 1)
+                    },
+                    flags
+                )
+
                 smsManager.sendTextMessage(contact.phone, null, messageBody, sentIntent, deliveryIntent)
             }
         }.onFailure { error ->
             updateRecipientStatus(
-                contact.name,
-                contact.phone,
-                SmsDeliveryStatus.ERROR,
-                "Error al enviar: ${error.message ?: "Fallo de módem"}"
+                sessionId = sessionId,
+                name = contact.name,
+                phone = contact.phone,
+                status = SmsDeliveryStatus.ERROR,
+                text = "Error al enviar: ${error.message ?: "Fallo de red"}"
             )
         }
     }

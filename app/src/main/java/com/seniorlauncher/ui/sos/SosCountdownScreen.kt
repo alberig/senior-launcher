@@ -16,8 +16,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import com.seniorlauncher.domain.RecipientSmsStatus
+import com.seniorlauncher.domain.SmsDeliveryStatus
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -148,7 +157,10 @@ fun SosCountdownScreen(
                 is SosUiState.Triggered -> {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
                     ) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
@@ -159,25 +171,37 @@ fun SosCountdownScreen(
                                 text = current.callStatus,
                                 style = MaterialTheme.typography.headlineLarge.copy(
                                     fontWeight = FontWeight.Black,
-                                    fontSize = 28.sp,
-                                    lineHeight = 36.sp
+                                    fontSize = 24.sp,
+                                    lineHeight = 32.sp
                                 ),
                                 color = SeniorPalette.EmergencyRed,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(16.dp)
+                                modifier = Modifier.padding(14.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
                         Text(
                             text = current.smsStatus,
-                            style = MaterialTheme.typography.titleLarge.copy(
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold
                             ),
                             color = Color.White,
                             textAlign = TextAlign.Center
                         )
+
+                        // Lista en tiempo real de estados individuales de SMS por destinatario
+                        if (current.recipientStatuses.isNotEmpty()) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(current.recipientStatuses, key = { it.phoneNumber }) { statusItem ->
+                                    RecipientSmsStatusCard(statusItem)
+                                }
+                            }
+                        }
                     }
 
                     SeniorWideButton(
@@ -188,9 +212,73 @@ fun SosCountdownScreen(
                         borderColor = Color.White,
                         onClick = onCancelAndExit,
                         modifier = Modifier.fillMaxWidth(),
-                        minHeight = 80.dp
+                        minHeight = 76.dp
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecipientSmsStatusCard(
+    statusItem: RecipientSmsStatus
+) {
+    val (statusLabel, statusColor, icon) = when (statusItem.status) {
+        SmsDeliveryStatus.PENDING -> Triple("Pendiente", Color(0xFFFFA000), Icons.Default.Schedule)
+        SmsDeliveryStatus.SENT -> Triple("Enviado a la red", Color(0xFF1976D2), Icons.Default.CheckCircle)
+        SmsDeliveryStatus.DELIVERED -> Triple("Entregado ✓", SeniorPalette.CallGreen, Icons.Default.CheckCircle)
+        SmsDeliveryStatus.ERROR -> Triple("Error", SeniorPalette.EmergencyRed, Icons.Default.Warning)
+        SmsDeliveryStatus.UNKNOWN -> Triple("Estado desconocido", Color.Gray, Icons.AutoMirrored.Filled.HelpOutline)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(2.dp, statusColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = statusLabel,
+                tint = statusColor,
+                modifier = Modifier.size(28.dp)
+            )
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = statusItem.recipientName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Color.Black
+                )
+                Text(
+                    text = statusItem.statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.DarkGray
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = statusColor.copy(alpha = 0.15f)
+            ) {
+                Text(
+                    text = statusLabel,
+                    color = statusColor,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
             }
         }
     }
