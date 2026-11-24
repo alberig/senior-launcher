@@ -194,13 +194,29 @@ class SeniorInCallService : InCallService() {
         val activeCallState: StateFlow<ActiveCallUiState?> = _activeCallState.asStateFlow()
 
         /**
-         * Pasa el control de la llamada activa al marcador del sistema (Samsung).
+         * Pasa el control de la llamada activa al marcador del sistema (ej. Samsung).
+         * No debe reabrir Inicio Fácil. Si no hay otro marcador, muestra un aviso claro.
          */
         fun passControlToSystem(context: Context) {
-            val intent = Intent(Intent.ACTION_DIAL).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val baseIntent = Intent(Intent.ACTION_DIAL)
+            val pm = context.packageManager
+            val systemDialer = pm.queryIntentActivities(baseIntent, 0).firstOrNull { ri ->
+                ri.activityInfo.packageName != context.packageName
             }
-            runCatching { context.startActivity(intent) }
+
+            if (systemDialer != null) {
+                val intent = Intent(baseIntent).apply {
+                    setClassName(systemDialer.activityInfo.packageName, systemDialer.activityInfo.name)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(intent) }
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    "No se encontró otro marcador telefónico en el sistema.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
         }
 
         /**

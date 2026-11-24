@@ -71,15 +71,20 @@
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
-            <!-- Actividad principal y declaración como Launcher / Pantalla de inicio -->
+            <!-- Actividad principal y declaración exclusiva como Launcher / Pantalla de inicio -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
 
-            <!-- Requisitos de RoleManager.ROLE_DIALER para poder sustituir la pantalla de llamada entrante -->
+        <!-- Actividad dedicada para gestionar intents de marcado y cumplir requisitos de RoleManager.ROLE_DIALER -->
+        <activity
+            android:name=".ui.dialer.DialerTrampolineActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
                 <category android:name="android.intent.category.DEFAULT" />

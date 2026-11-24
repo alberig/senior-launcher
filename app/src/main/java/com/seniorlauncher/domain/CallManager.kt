@@ -26,14 +26,32 @@ object CallManager {
 
     /**
      * Abre el marcador de llamadas con el número indicado preparado (ACTION_DIAL).
-     * Requiere que el usuario confirme la llamada pulsando el botón de llamada de Android.
-     * Obligatorio para servicios de emergencia (112) según la sección 3.1.
+     * Obligatorio para servicios de emergencia (112).
+     * Busca preferentemente el marcador del sistema (ej. Samsung) para evitar bucles hacia Inicio Fácil.
      */
     fun dialPhone(context: Context, phone: String): String? {
         val sanitized = phone.trim().ifEmpty { "112" }
-        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(sanitized)}")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val telUri = Uri.parse("tel:${Uri.encode(sanitized)}")
+
+        // Buscar un marcador telefónico nativo diferente de nuestro paquete
+        val baseIntent = Intent(Intent.ACTION_DIAL, telUri)
+        val pm = context.packageManager
+        val candidates = pm.queryIntentActivities(baseIntent, 0)
+        val systemDialer = candidates.firstOrNull { ri ->
+            ri.activityInfo.packageName != context.packageName
         }
+
+        val intent = if (systemDialer != null) {
+            Intent(Intent.ACTION_DIAL, telUri).apply {
+                setClassName(systemDialer.activityInfo.packageName, systemDialer.activityInfo.name)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Intent.ACTION_DIAL, telUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+
         return try {
             context.startActivity(intent)
             null
