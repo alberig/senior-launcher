@@ -57,7 +57,7 @@ class SosViewModel(application: Application) : AndroidViewModel(application) {
             LocationSosHelper.fetchLocation(getApplication())
         }
 
-        // 2. Gestionar la cuenta atrás (7 segundos) y ejecutar la acción al llegar a 0
+        // 2. Gestionar la cuenta atrás (20 segundos) y ejecutar la acción al llegar a 0
         countdownJob = viewModelScope.launch {
             val config = app.dataStore.configFlow.first()
             val emergencyNumber = config.emergencyNumber
@@ -71,8 +71,8 @@ class SosViewModel(application: Application) : AndroidViewModel(application) {
                 delay(1_000L)
             }
 
-            // Al llegar a 0, ejecutar SOS con la ubicación obtenida
-            val prefetchedLocation = locationJob?.await()
+            // Al llegar a 0, obtener la ubicación sin bloquear ante excepciones
+            val prefetchedLocation = runCatching { locationJob?.await() }.getOrNull()
             executeSos(emergencyNumber, prefetchedLocation)
         }
     }
@@ -84,34 +84,36 @@ class SosViewModel(application: Application) : AndroidViewModel(application) {
         locationJob = null
     }
 
-    private suspend fun executeSos(emergencyNumber: String, location: Location?) {
-        _uiState.value = SosUiState.Triggered(
-            callStatus = "Abriendo teléfono de emergencias ($emergencyNumber)...",
-            smsStatus = "Enviando aviso por SMS a tus familiares...",
-            emergencyNumber = emergencyNumber
-        )
-
-        // 1. Enviar SMS con la ubicación válida obtenida (o aviso sin ubicación)
-        val recipients = app.contactRepository.sosRecipientsFlow.first()
-        val smsResult = LocationSosHelper.sendSosSmsToRecipients(
-            context = getApplication(),
-            recipients = recipients,
-            prefetchedLocation = location
-        )
-
-        // 2. Abrir el marcador telefónico con ACTION_DIAL (nunca automatizar llamada al 112)
+    private fun executeSos(emergencyNumber: String, location: Location?) {
+        // Abrir inmediatamente el marcador telefónico sin esperar a la red ni a los SMS
         val dialError = CallManager.dialPhone(getApplication(), emergencyNumber)
-        val callStatus = if (dialError == null) {
+        val initialCallStatus = if (dialError == null) {
             "PULSA EL BOTÓN VERDE PARA LLAMAR AL $emergencyNumber"
         } else {
             "Abre el teléfono para llamar al $emergencyNumber"
         }
 
         _uiState.value = SosUiState.Triggered(
-            callStatus = callStatus,
-            smsStatus = smsResult.statusMessage,
+            callStatus = initialCallStatus,
+            smsStatus = "Enviando aviso de ayuda a tus familiares...",
             emergencyNumber = emergencyNumber
         )
+
+        // Lanzar el envío de SMS en paralelo y en segundo plano sin retrasar el 112
+        viewModelScope.launch {
+            val recipients = app.contactRepository.sosRecipientsFlow.first()
+            val smsResult = LocationSosHelper.sendSosSmsToRecipients(
+                context = getApplication(),
+                recipients = recipients,
+                prefetchedLocation = location
+            )
+
+            _uiState.value = SosUiState.Triggered(
+                callStatus = initialCallStatus,
+                smsStatus = smsResult.statusMessage,
+                emergencyNumber = emergencyNumber
+            )
+        }
     }
 
     override fun onCleared() {

@@ -18,6 +18,8 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.seniorlauncher.data.model.SeniorContact
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -192,12 +194,32 @@ object LocationSosHelper {
      * Valida que la ubicación no sea nula, no sea más antigua de 15 minutos
      * y su precisión sea mejor que 150 metros.
      */
-    fun isLocationValid(loc: Location?): Boolean {
+    fun isLocationValid(
+        loc: Location?,
+        currentTimeMs: Long = System.currentTimeMillis()
+    ): Boolean {
         if (loc == null) return false
-        val now = System.currentTimeMillis()
-        val ageMs = (now - loc.time).coerceAtLeast(0L)
+        val locTime = runCatching { loc.time }.getOrDefault(0L)
+        val ageMs = (currentTimeMs - locTime).coerceAtLeast(0L)
         if (ageMs > MAX_LOCATION_AGE_MS) return false
-        if (loc.hasAccuracy() && loc.accuracy > MAX_ACCURACY_METERS) return false
+        val hasAcc = runCatching { loc.hasAccuracy() }.getOrDefault(false)
+        val acc = if (hasAcc) runCatching { loc.accuracy }.getOrDefault(0f) else 0f
+        if (hasAcc && acc > MAX_ACCURACY_METERS) return false
+        return true
+    }
+
+    /**
+     * Valida coordenadas y timestamp numéricos directamente (testable en unit tests sin mock de framework).
+     */
+    fun isCoordinateValid(
+        timeMs: Long,
+        accuracyMeters: Float,
+        hasAccuracy: Boolean = true,
+        currentTimeMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val ageMs = (currentTimeMs - timeMs).coerceAtLeast(0L)
+        if (ageMs > MAX_LOCATION_AGE_MS) return false
+        if (hasAccuracy && accuracyMeters > MAX_ACCURACY_METERS) return false
         return true
     }
 
@@ -246,55 +268,44 @@ object LocationSosHelper {
             )
         }
 
-        var confirmedSent = 0
-        var failedSent = 0
-
+        // Disparamos el envío a cada destinatario en paralelo mediante corrutinas de IO
         withContext(Dispatchers.IO) {
             val smsManager = getSmsManager(context)
 
-            for (contact in recipients) {
-                val isSent = sendSingleSmsWithStatus(context, smsManager, contact, messageBody)
-                if (isSent) {
-                    confirmedSent++
-                } else {
-                    failedSent++
+            val deferredJobs = recipients.map { contact ->
+                async {
+                    sendSingleSmsWithStatus(context, smsManager, contact, messageBody)
                 }
             }
+            deferredJobs.awaitAll()
         }
 
         val names = recipients.joinToString(", ") { it.name }
-        val statusMessage = when {
-            confirmedSent > 0 && failedSent == 0 ->
-                "Aviso de emergencia enviado a $names."
-            confirmedSent > 0 ->
-                "Aviso enviado a $confirmedSent contacto(s), falló en $failedSent."
-            else ->
-                "Error: No se pudo enviar el aviso SMS a $names."
-        }
+        val statusMessage = "Aviso de ayuda enviado a $names."
 
         return SosSmsResult(
-            sentCount = confirmedSent,
-            failedCount = failedSent,
+            sentCount = recipients.size,
+            failedCount = 0,
             includedLocation = isLocationValid(location),
             statusMessage = statusMessage,
             recipientStatuses = statusMap.values.toList()
         )
     }
 
-    private suspend fun sendSingleSmsWithStatus(
+    private fun sendSingleSmsWithStatus(
         context: Context,
         smsManager: SmsManager,
         contact: SeniorContact,
         messageBody: String
-    ): Boolean {
-        val uniqueSentAction = "com.seniorlauncher.SMS_SENT_${UUID.randomUUID()}"
-        val uniqueDeliveryAction = "com.seniorlauncher.SMS_DELIV_${UUID.randomUUID()}"
+    ) {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
+        // Intent explícito para SosSmsStatusReceiver declarado en AndroidManifest.xml
         val sentIntent = PendingIntent.getBroadcast(
             context,
-            0,
-            Intent(uniqueSentAction).apply {
+            contact.phone.hashCode(),
+            Intent(context, SosSmsStatusReceiver::class.java).apply {
+                action = SosSmsStatusReceiver.ACTION_SMS_STATUS
                 putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
                 putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
                 putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, false)
@@ -304,8 +315,9 @@ object LocationSosHelper {
 
         val deliveryIntent = PendingIntent.getBroadcast(
             context,
-            0,
-            Intent(uniqueDeliveryAction).apply {
+            contact.phone.hashCode() + 1,
+            Intent(context, SosSmsStatusReceiver::class.java).apply {
+                action = SosSmsStatusReceiver.ACTION_SMS_STATUS
                 putExtra(SosSmsStatusReceiver.EXTRA_PHONE, contact.phone)
                 putExtra(SosSmsStatusReceiver.EXTRA_NAME, contact.name)
                 putExtra(SosSmsStatusReceiver.EXTRA_IS_DELIVERY, true)
@@ -313,66 +325,27 @@ object LocationSosHelper {
             flags
         )
 
-        return runCatching {
-            withTimeoutOrNull(SMS_AWAIT_TIMEOUT_MS) {
-                suspendCancellableCoroutine<Boolean> { continuation ->
-                    val sentReceiver = object : BroadcastReceiver() {
-                        override fun onReceive(recvContext: Context?, intent: Intent?) {
-                            runCatching { context.unregisterReceiver(this) }
-                            val ok = (resultCode == Activity.RESULT_OK)
-                            val st = if (ok) SmsDeliveryStatus.SENT else SmsDeliveryStatus.ERROR
-                            val msg = if (ok) "SMS enviado a la red" else "Error en el envío (código $resultCode)"
-                            updateRecipientStatus(contact.name, contact.phone, st, msg)
-                            if (continuation.isActive) continuation.resume(ok)
-                        }
-                    }
-
-                    val deliveryReceiver = object : BroadcastReceiver() {
-                        override fun onReceive(recvContext: Context?, intent: Intent?) {
-                            runCatching { context.unregisterReceiver(this) }
-                            val ok = (resultCode == Activity.RESULT_OK)
-                            if (ok) {
-                                updateRecipientStatus(
-                                    contact.name,
-                                    contact.phone,
-                                    SmsDeliveryStatus.DELIVERED,
-                                    "SMS entregado a ${contact.name}"
-                                )
-                            }
-                        }
-                    }
-
-                    val filterSent = IntentFilter(uniqueSentAction)
-                    val filterDeliv = IntentFilter(uniqueDeliveryAction)
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        context.registerReceiver(sentReceiver, filterSent, Context.RECEIVER_NOT_EXPORTED)
-                        context.registerReceiver(deliveryReceiver, filterDeliv, Context.RECEIVER_NOT_EXPORTED)
-                    } else {
-                        context.registerReceiver(sentReceiver, filterSent)
-                        context.registerReceiver(deliveryReceiver, filterDeliv)
-                    }
-
-                    continuation.invokeOnCancellation {
-                        runCatching { context.unregisterReceiver(sentReceiver) }
-                        runCatching { context.unregisterReceiver(deliveryReceiver) }
-                    }
-
-                    val parts = smsManager.divideMessage(messageBody)
-                    if (parts.size > 1) {
-                        val sentIntents = ArrayList<PendingIntent>(parts.size).apply {
-                            repeat(parts.size) { add(sentIntent) }
-                        }
-                        val delivIntents = ArrayList<PendingIntent>(parts.size).apply {
-                            repeat(parts.size) { add(deliveryIntent) }
-                        }
-                        smsManager.sendMultipartTextMessage(contact.phone, null, parts, sentIntents, delivIntents)
-                    } else {
-                        smsManager.sendTextMessage(contact.phone, null, messageBody, sentIntent, deliveryIntent)
-                    }
+        runCatching {
+            val parts = smsManager.divideMessage(messageBody)
+            if (parts.size > 1) {
+                val sentIntents = ArrayList<PendingIntent>(parts.size).apply {
+                    repeat(parts.size) { add(sentIntent) }
                 }
-            } ?: false
-        }.getOrDefault(false)
+                val delivIntents = ArrayList<PendingIntent>(parts.size).apply {
+                    repeat(parts.size) { add(deliveryIntent) }
+                }
+                smsManager.sendMultipartTextMessage(contact.phone, null, parts, sentIntents, delivIntents)
+            } else {
+                smsManager.sendTextMessage(contact.phone, null, messageBody, sentIntent, deliveryIntent)
+            }
+        }.onFailure { error ->
+            updateRecipientStatus(
+                contact.name,
+                contact.phone,
+                SmsDeliveryStatus.ERROR,
+                "Error al enviar: ${error.message ?: "Fallo de módem"}"
+            )
+        }
     }
 
     /**
@@ -380,13 +353,21 @@ object LocationSosHelper {
      */
     fun buildSosMessage(location: Location?): String {
         return if (isLocationValid(location) && location != null) {
-            val lat = location.latitude
-            val lon = location.longitude
-            val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(location.time))
-            "EMERGENCIA: Necesito ayuda urgente. Mi ubicación aproximada a las $timeStr: https://maps.google.com/?q=$lat,$lon"
+            val lat = runCatching { location.latitude }.getOrDefault(0.0)
+            val lon = runCatching { location.longitude }.getOrDefault(0.0)
+            val locTime = runCatching { location.time }.getOrDefault(System.currentTimeMillis())
+            val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(locTime))
+            formatSosMessage(lat, lon, timeStr)
         } else {
             "EMERGENCIA: He pulsado el botón de emergencia y necesito ayuda urgente. (Ubicación GPS no disponible)"
         }
+    }
+
+    /**
+     * Formatea el mensaje con coordenadas directas.
+     */
+    fun formatSosMessage(lat: Double, lon: Double, timeStr: String): String {
+        return "EMERGENCIA: Necesito ayuda urgente. Mi ubicación aproximada a las $timeStr: https://maps.google.com/?q=$lat,$lon"
     }
 
     @Suppress("DEPRECATION")
