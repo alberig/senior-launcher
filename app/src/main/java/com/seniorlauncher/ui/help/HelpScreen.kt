@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.seniorlauncher.data.model.HomeActionId
 import com.seniorlauncher.ui.components.SeniorWideButton
 import com.seniorlauncher.ui.components.TopBackBar
 import com.seniorlauncher.ui.theme.LocalSeniorColors
@@ -37,6 +38,7 @@ import com.seniorlauncher.ui.theme.SeniorPalette
  */
 @Composable
 fun HelpScreen(
+    visibleButtons: Set<HomeActionId> = HomeActionId.entries.toSet(),
     onBack: () -> Unit,
     onOpenCaregiverMode: () -> Unit
 ) {
@@ -71,25 +73,52 @@ fun HelpScreen(
                     title = "No puedes romper nada",
                     body = "Si entras en un sitio que no conoces, pulsa siempre el botón azul grande de arriba que dice «Atrás / Inicio»."
                 )
-                HelpCard(
-                    title = "Llamar por teléfono",
-                    body = "Pulsa el botón verde «Llamar» y toca la foto de la persona. Antes de llamar te preguntaremos si estás seguro."
-                )
-                HelpCard(
-                    title = "WhatsApp e Instagram",
-                    body = "Pulsa el botón verde «WhatsApp» para escribir o ver mensajes, y el botón morado/magenta «Instagram» para ver fotos de tu familia."
-                )
-                HelpCard(
-                    title = "Cámara y Fotos",
-                    body = "Con el botón morado «Cámara» haces fotos nuevas y con el botón marrón «Fotos» ves las que ya tienes guardadas."
-                )
-                HelpCard(
-                    title = "Mis Apps",
-                    body = "Pulsa el botón azul «Mis Apps» para abrir otras aplicaciones permitidas por tu familia."
-                )
+
+                if (HomeActionId.CALL in visibleButtons) {
+                    HelpCard(
+                        title = "Llamar por teléfono",
+                        body = "Pulsa el botón verde oscuro «Llamar» y toca la foto del familiar. Antes de llamar te pediremos confirmación con su foto y nombre para evitar llamadas por error."
+                    )
+                }
+
+                if (HomeActionId.MESSAGES in visibleButtons) {
+                    HelpCard(
+                        title = "WhatsApp",
+                        body = "Pulsa el botón verde «WhatsApp» para escuchar los mensajes que te envían tus familiares y responderles usando tu propia voz sin tener que teclear."
+                    )
+                }
+
+                if (HomeActionId.CAMERA in visibleButtons) {
+                    HelpCard(
+                        title = "Cámara",
+                        body = "Pulsa el botón morado «Cámara» para hacer fotos nuevas a tu familia, tus plantas o tus recuerdos."
+                    )
+                }
+
+                if (HomeActionId.PHOTOS in visibleButtons) {
+                    HelpCard(
+                        title = "Fotos",
+                        body = "Pulsa el botón marrón «Fotos» para ver todas las fotos y recuerdos que tienes guardados en el teléfono."
+                    )
+                }
+
+                if (HomeActionId.INSTAGRAM in visibleButtons) {
+                    HelpCard(
+                        title = "Instagram",
+                        body = "Pulsa el botón magenta oscuro «Instagram» para ver las publicaciones y fotografías compartidas por tus familiares."
+                    )
+                }
+
+                if (HomeActionId.APPS in visibleButtons) {
+                    HelpCard(
+                        title = "Mis Apps",
+                        body = "Pulsa el botón azul «Mis Apps» para abrir otras aplicaciones autorizadas por tu cuidador."
+                    )
+                }
+
                 HelpCard(
                     title = "Botón rojo EMERGENCIA",
-                    body = "Si necesitas ayuda urgente, mantén pulsado el botón rojo durante 3 segundos. Se iniciará una cuenta atrás de 20 segundos que puedes cancelar con un solo toque. Al terminar, enviará un SMS con tu ubicación a tus familiares y abrirá el 112 en el teléfono."
+                    body = "Si necesitas ayuda urgente, mantén pulsado el botón rojo durante 3 segundos. Se iniciará una cuenta atrás de 20 segundos que puedes cancelar en cualquier momento con un solo toque. Al terminar, enviará de inmediato un SMS con tu posición a tus familiares y abrirá el 112 en el teléfono."
                 )
                 HelpCard(
                     title = "Respaldo SOS físico de Samsung",

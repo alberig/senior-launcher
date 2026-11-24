@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
                         LauncherRoute.HELP -> {
                             BackHandler { navigateToRoute(LauncherRoute.HOME) }
                             HelpScreen(
+                                visibleButtons = config.visibleButtons,
                                 onBack = { navigateToRoute(LauncherRoute.HOME) },
                                 onOpenCaregiverMode = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             )
