@@ -2,14 +2,22 @@ package com.seniorlauncher
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.seniorlauncher.ui.alarm.AlarmScreen
+import com.seniorlauncher.ui.calendar.CalendarEventsScreen
 import com.seniorlauncher.ui.apps.AllowedAppsScreen
 import com.seniorlauncher.ui.apps.AllowedAppsViewModel
 import com.seniorlauncher.ui.caregiver.CaregiverDashboardScreen
@@ -27,10 +35,13 @@ import com.seniorlauncher.ui.sos.SosCountdownScreen
 import com.seniorlauncher.ui.sos.SosViewModel
 import com.seniorlauncher.ui.theme.SeniorLauncherTheme
 
-private enum class LauncherRoute {
+enum class LauncherRoute {
     HOME,
+    ALARM,
+    CALENDAR_EVENTS,
     CONTACTS,
     ALLOWED_APPS,
+    WHATSAPP_SIMPLE,
     SOS,
     HELP,
     CAREGIVER_DASHBOARD,
@@ -52,8 +63,31 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val homeViewModel: HomeViewModel = viewModel()
-            val config by homeViewModel.config.collectAsStateWithLifecycle()
-            var currentRoute by remember { mutableStateOf(LauncherRoute.HOME) }
+            val configState by homeViewModel.config.collectAsStateWithLifecycle()
+            val currentRouteState by homeViewModel.currentRoute.collectAsStateWithLifecycle()
+
+            var currentRoute by rememberSaveable { mutableStateOf(LauncherRoute.HOME) }
+
+            // Sincronizar navegación disparada desde ViewModel
+            LaunchedEffect(currentRouteState) {
+                if (currentRoute != currentRouteState) {
+                    currentRoute = currentRouteState
+                }
+            }
+
+            // Sincronizar cambios de vuelta al ViewModel
+            fun navigateToRoute(route: LauncherRoute) {
+                currentRoute = route
+                homeViewModel.navigateTo(route)
+            }
+
+            // Esperamos a que DataStore emita la configuración real antes de decidir si mostrar el asistente
+            val config = configState
+            if (config == null) {
+                Surface(modifier = Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) }
+                return@setContent
+            }
+            val onboardingStep = config.onboardingStep
 
             SeniorLauncherTheme(darkTheme = config.darkTheme) {
                 if (!config.onboardingCompleted &&
@@ -61,35 +95,90 @@ class MainActivity : ComponentActivity() {
                     currentRoute != LauncherRoute.ONBOARDING_APPS
                 ) {
                     OnboardingScreen(
-                        onOpenContactsSetup = { currentRoute = LauncherRoute.ONBOARDING_CONTACTS },
-                        onOpenAppsSetup = { currentRoute = LauncherRoute.ONBOARDING_APPS },
-                        onCompleted = { currentRoute = LauncherRoute.HOME }
+                        onOpenContactsSetup = {
+                            homeViewModel.setOnboardingStep(4)
+                            homeViewModel.navigateTo(LauncherRoute.ONBOARDING_CONTACTS)
+                        },
+                        onOpenAppsSetup = {
+                            homeViewModel.setOnboardingStep(4)
+                            homeViewModel.navigateTo(LauncherRoute.ONBOARDING_APPS)
+                        },
+                        onCompleted = {
+                            homeViewModel.setOnboardingStep(1)
+                            homeViewModel.navigateTo(LauncherRoute.HOME)
+                        },
+                        currentStep = onboardingStep,
+                        onStepChange = { homeViewModel.setOnboardingStep(it) }
                     )
                 } else {
                     when (currentRoute) {
                         LauncherRoute.HOME -> {
                             HomeScreen(
                                 viewModel = homeViewModel,
-                                onOpenContacts = { currentRoute = LauncherRoute.CONTACTS },
-                                onOpenAllowedApps = { currentRoute = LauncherRoute.ALLOWED_APPS },
-                                onOpenSos = { currentRoute = LauncherRoute.SOS },
-                                onOpenHelp = { currentRoute = LauncherRoute.HELP }
+                                onOpenContacts = { navigateToRoute(LauncherRoute.CONTACTS) },
+                                onOpenAllowedApps = { navigateToRoute(LauncherRoute.ALLOWED_APPS) },
+                                onOpenSos = { navigateToRoute(LauncherRoute.SOS) },
+                                onOpenHelp = { navigateToRoute(LauncherRoute.HELP) },
+                                onOpenAlarm = { navigateToRoute(LauncherRoute.ALARM) },
+                                onOpenCalendar = { navigateToRoute(LauncherRoute.CALENDAR_EVENTS) },
+                                onOpenWhatsApp = {
+                                    val isListenerActive = com.seniorlauncher.domain.SeniorNotificationListener.isNotificationAccessEnabled(this@MainActivity)
+                                    val isSimpleEnabled = config.simpleWhatsAppEnabled
+                                    if (isListenerActive && isSimpleEnabled) {
+                                        navigateToRoute(LauncherRoute.WHATSAPP_SIMPLE)
+                                    } else {
+                                        homeViewModel.openMessages()
+                                    }
+                                }
+                            )
+                        }
+
+                        LauncherRoute.ALARM -> {
+                            BackHandler { navigateToRoute(LauncherRoute.HOME) }
+                            AlarmScreen(
+                                onBack = { navigateToRoute(LauncherRoute.HOME) }
+                            )
+                        }
+
+                        LauncherRoute.CALENDAR_EVENTS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.HOME) }
+                            CalendarEventsScreen(
+                                onBack = { navigateToRoute(LauncherRoute.HOME) }
                             )
                         }
 
                         LauncherRoute.CONTACTS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.HOME) }
                             val contactsViewModel: ContactsViewModel = viewModel()
                             ContactsScreen(
                                 viewModel = contactsViewModel,
-                                onBack = { currentRoute = LauncherRoute.HOME }
+                                onBack = { navigateToRoute(LauncherRoute.HOME) }
                             )
                         }
 
                         LauncherRoute.ALLOWED_APPS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.HOME) }
                             val appsViewModel: AllowedAppsViewModel = viewModel()
                             AllowedAppsScreen(
                                 viewModel = appsViewModel,
-                                onBack = { currentRoute = LauncherRoute.HOME }
+                                onBack = { navigateToRoute(LauncherRoute.HOME) }
+                            )
+                        }
+
+                        LauncherRoute.WHATSAPP_SIMPLE -> {
+                            val app = application as SeniorLauncherApp
+                            val whatsAppViewModel: com.seniorlauncher.ui.whatsapp.WhatsAppViewModel = viewModel(
+                                factory = com.seniorlauncher.ui.whatsapp.WhatsAppViewModel.Factory(
+                                    app.whatsAppRepository,
+                                    app.contactRepository,
+                                    app.dataStore,
+                                    com.seniorlauncher.domain.SeniorTtsHelper(this@MainActivity),
+                                    com.seniorlauncher.domain.SpeechRecognitionHelper(this@MainActivity)
+                                )
+                            )
+                            com.seniorlauncher.ui.whatsapp.WhatsAppSimpleScreen(
+                                viewModel = whatsAppViewModel,
+                                onBack = { navigateToRoute(LauncherRoute.HOME) }
                             )
                         }
 
@@ -97,68 +186,85 @@ class MainActivity : ComponentActivity() {
                             val sosViewModel: SosViewModel = viewModel()
                             SosCountdownScreen(
                                 viewModel = sosViewModel,
-                                onCancelAndExit = { currentRoute = LauncherRoute.HOME }
+                                onCancelAndExit = { navigateToRoute(LauncherRoute.HOME) }
                             )
                         }
 
                         LauncherRoute.HELP -> {
+                            BackHandler { navigateToRoute(LauncherRoute.HOME) }
                             HelpScreen(
-                                onBack = { currentRoute = LauncherRoute.HOME },
-                                onOpenCaregiverMode = { currentRoute = LauncherRoute.CAREGIVER_DASHBOARD }
+                                onBack = { navigateToRoute(LauncherRoute.HOME) },
+                                onOpenCaregiverMode = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             )
                         }
 
                         LauncherRoute.CAREGIVER_DASHBOARD -> {
+                            BackHandler { navigateToRoute(LauncherRoute.HOME) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
                             CaregiverDashboardScreen(
-                                onBack = { currentRoute = LauncherRoute.HOME },
-                                onEditContacts = { currentRoute = LauncherRoute.CAREGIVER_CONTACTS },
-                                onSelectApps = { currentRoute = LauncherRoute.CAREGIVER_APPS },
-                                onOpenSettings = { currentRoute = LauncherRoute.CAREGIVER_SETTINGS },
+                                viewModel = caregiverViewModel,
+                                onBack = { navigateToRoute(LauncherRoute.HOME) },
+                                onEditContacts = { navigateToRoute(LauncherRoute.CAREGIVER_CONTACTS) },
+                                onSelectApps = { navigateToRoute(LauncherRoute.CAREGIVER_APPS) },
+                                onOpenSettings = { navigateToRoute(LauncherRoute.CAREGIVER_SETTINGS) },
                                 onRestartOnboarding = {
+                                    homeViewModel.setOnboardingStep(1)
                                     caregiverViewModel.resetOnboarding()
-                                    currentRoute = LauncherRoute.HOME
+                                    navigateToRoute(LauncherRoute.HOME)
                                 }
                             )
                         }
 
                         LauncherRoute.CAREGIVER_CONTACTS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
                             EditContactsScreen(
                                 viewModel = caregiverViewModel,
-                                onBack = { currentRoute = LauncherRoute.CAREGIVER_DASHBOARD }
+                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             )
                         }
 
                         LauncherRoute.CAREGIVER_APPS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
                             SelectAppsScreen(
                                 viewModel = caregiverViewModel,
-                                onBack = { currentRoute = LauncherRoute.CAREGIVER_DASHBOARD }
+                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             )
                         }
 
                         LauncherRoute.CAREGIVER_SETTINGS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
                             SettingsScreen(
                                 viewModel = caregiverViewModel,
-                                onBack = { currentRoute = LauncherRoute.CAREGIVER_DASHBOARD }
+                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             )
                         }
 
                         LauncherRoute.ONBOARDING_CONTACTS -> {
+                            val returnToStep4 = {
+                                homeViewModel.setOnboardingStep(4)
+                                navigateToRoute(LauncherRoute.HOME)
+                            }
+                            BackHandler(onBack = returnToStep4)
                             val caregiverViewModel: CaregiverViewModel = viewModel()
                             EditContactsScreen(
                                 viewModel = caregiverViewModel,
-                                onBack = { currentRoute = LauncherRoute.HOME }
+                                onBack = returnToStep4
                             )
                         }
 
                         LauncherRoute.ONBOARDING_APPS -> {
+                            val returnToStep4 = {
+                                homeViewModel.setOnboardingStep(4)
+                                navigateToRoute(LauncherRoute.HOME)
+                            }
+                            BackHandler(onBack = returnToStep4)
                             val caregiverViewModel: CaregiverViewModel = viewModel()
                             SelectAppsScreen(
                                 viewModel = caregiverViewModel,
-                                onBack = { currentRoute = LauncherRoute.HOME }
+                                onBack = returnToStep4
                             )
                         }
                     }

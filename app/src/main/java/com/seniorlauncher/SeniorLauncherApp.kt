@@ -17,6 +17,12 @@ class SeniorLauncherApp : Application() {
     lateinit var contactRepository: ContactRepository
         private set
 
+    lateinit var whatsAppRepository: com.seniorlauncher.data.local.WhatsAppRepository
+        private set
+
+    lateinit var backupRepository: com.seniorlauncher.data.local.BackupRepository
+        private set
+
     lateinit var appPackageManager: AppPackageManager
         private set
 
@@ -24,6 +30,13 @@ class SeniorLauncherApp : Application() {
         super.onCreate()
         dataStore = LauncherDataStore(this)
         contactRepository = ContactRepository(this, dataStore)
+        whatsAppRepository = com.seniorlauncher.data.local.WhatsAppRepository(this)
+        backupRepository = com.seniorlauncher.data.local.BackupRepository(
+            this,
+            dataStore,
+            contactRepository,
+            whatsAppRepository
+        )
         appPackageManager = AppPackageManager(this)
     }
 }

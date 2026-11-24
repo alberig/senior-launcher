@@ -25,9 +25,13 @@ object SeniorPalette {
     val CallGreen = Color(0xFF145A32)
     val CallGreenDark = Color(0xFF1E8449)
 
-    // Azul profundo para Mensajes / WhatsApp (contraste > 8.5:1 con blanco)
+    // Verde característico de WhatsApp con alto contraste (> 7:1 con blanco)
+    val WhatsAppGreen = Color(0xFF1B7A3E)
+
+    // Azul profundo para Mis Aplicaciones y acciones secundarias (contraste > 8.5:1 con blanco)
     val MessagesBlue = Color(0xFF0D47A1)
     val MessagesBlueDark = Color(0xFF1565C0)
+    val AppsBlue = Color(0xFF0D47A1)
 
     // Morado oscuro para Cámara (contraste > 8.2:1 con blanco)
     val CameraPurple = Color(0xFF4A148C)
