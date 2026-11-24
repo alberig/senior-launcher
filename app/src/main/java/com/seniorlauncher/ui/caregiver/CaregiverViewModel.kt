@@ -289,6 +289,21 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /**
+     * Genera un URI compartible seguro para enviar la copia de seguridad por WhatsApp, Drive, etc.
+     */
+    fun shareBackup(onUriReady: (Uri) -> Unit) {
+        viewModelScope.launch {
+            app.backupRepository.createShareableBackupUri()
+                .onSuccess { uri ->
+                    onUriReady(uri)
+                }
+                .onFailure { error ->
+                    _statusMessage.value = "Error al preparar archivo para compartir: ${error.message}"
+                }
+        }
+    }
+
+    /**
      * Importa la copia de seguridad desde el URI seleccionado.
      */
     fun importBackup(sourceUri: Uri) {

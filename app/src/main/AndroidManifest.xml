@@ -145,6 +145,17 @@
                 <action android:name="com.seniorlauncher.SMS_STATUS_NOTIFICATION" />
             </intent-filter>
         </receiver>
+
+        <!-- Proveedor de archivos seguro para compartir copias de seguridad portátiles -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>
