@@ -48,6 +48,14 @@ object PinSecurityHelper {
     }
 
     /**
+     * Genera un código de recuperación aleatorio de 6 dígitos para apuntar en papel.
+     */
+    fun generateRecoveryCode(): String {
+        val number = secureRandom.nextInt(900_000) + 100_000
+        return number.toString()
+    }
+
+    /**
      * Calcula el hash del PIN concatenado con su sal usando PBKDF2WithHmacSHA256.
      */
     fun hashPin(pin: String, saltBase64: String): String {

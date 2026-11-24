@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.seniorlauncher.data.model.HomeActionId
 import com.seniorlauncher.data.model.LauncherConfig
+import com.seniorlauncher.data.model.SeniorAlarm
 import com.seniorlauncher.data.model.SeniorContact
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "senior_launcher_prefs")
+internal val Context.launcherDataStore: DataStore<Preferences> by preferencesDataStore(name = "senior_launcher_prefs")
 
 /**
  * Persistencia local mediante Jetpack Preferences DataStore.
@@ -36,18 +37,26 @@ class LauncherDataStore(private val context: Context) {
     private object Keys {
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val ONBOARDING_STEP = intPreferencesKey("onboarding_step")
         val EMERGENCY_NUMBER = stringPreferencesKey("emergency_number")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val PIN_SALT = stringPreferencesKey("pin_salt")
         val PIN_FAILED_ATTEMPTS = intPreferencesKey("pin_failed_attempts")
         val PIN_LOCKOUT_UNTIL = longPreferencesKey("pin_lockout_until")
+        val PIN_RECOVERY_CODE = stringPreferencesKey("pin_recovery_code")
+        val LAST_MISSED_CALLS_CLEARED = longPreferencesKey("last_missed_calls_cleared")
         val VISIBLE_HOME_BUTTONS = stringSetPreferencesKey("visible_home_buttons")
+        val HOME_BUTTON_ORDER = stringPreferencesKey("home_button_order")
         val ALLOWED_APPS = stringSetPreferencesKey("allowed_apps")
         val CONTACTS_JSON = stringPreferencesKey("contacts_json")
+        val OTHER_CONTACTS_JSON = stringPreferencesKey("other_contacts_json")
+        val SIMPLE_WHATSAPP_ENABLED = booleanPreferencesKey("simple_whatsapp_enabled")
+        val ALLOW_GROUP_REPLY_VOICE = booleanPreferencesKey("allow_group_reply_voice")
+        val SAVED_ALARMS_JSON = stringPreferencesKey("saved_alarms_json")
     }
 
     /** Flujo reactivo con la configuración general del launcher. */
-    val configFlow: Flow<LauncherConfig> = context.dataStore.data.map { prefs ->
+    val configFlow: Flow<LauncherConfig> = context.launcherDataStore.data.map { prefs ->
         val rawButtons = prefs[Keys.VISIBLE_HOME_BUTTONS]
         val visibleButtons = if (rawButtons == null) {
             HomeActionId.entries.toSet()
@@ -57,84 +66,164 @@ class LauncherDataStore(private val context: Context) {
             }.toSet()
         }
 
+        val rawOrder = prefs[Keys.HOME_BUTTON_ORDER]
+        val parsedOrder = rawOrder
+            ?.split(",")
+            ?.mapNotNull { name -> runCatching { HomeActionId.valueOf(name.trim()) }.getOrNull() }
+            ?.distinct()
+            .orEmpty()
+        val fullOrder = parsedOrder + HomeActionId.entries.filterNot { it in parsedOrder }
+
         LauncherConfig(
             darkTheme = prefs[Keys.DARK_THEME] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            onboardingStep = (prefs[Keys.ONBOARDING_STEP] ?: 1).coerceIn(1, 5),
             emergencyNumber = prefs[Keys.EMERGENCY_NUMBER]?.takeIf { it.isNotBlank() } ?: "112",
             hasPinConfigured = !prefs[Keys.PIN_HASH].isNullOrEmpty() && !prefs[Keys.PIN_SALT].isNullOrEmpty(),
-            visibleButtons = visibleButtons
+            visibleButtons = visibleButtons,
+            buttonOrder = fullOrder,
+            simpleWhatsAppEnabled = prefs[Keys.SIMPLE_WHATSAPP_ENABLED] ?: true,
+            allowGroupReplyByVoice = prefs[Keys.ALLOW_GROUP_REPLY_VOICE] ?: false
         )
     }
 
     /** Flujo reactivo con la lista de contactos favoritos. */
-    val contactsFlow: Flow<List<SeniorContact>> = context.dataStore.data.map { prefs ->
+    val contactsFlow: Flow<List<SeniorContact>> = context.launcherDataStore.data.map { prefs ->
         val rawJson = prefs[Keys.CONTACTS_JSON] ?: return@map emptyList()
         runCatching { json.decodeFromString<List<SeniorContact>>(rawJson) }.getOrElse { emptyList() }
     }
 
+    /** Flujo reactivo con la lista de otros contactos (menos frecuentes predefinidos). */
+    val otherContactsFlow: Flow<List<SeniorContact>> = context.launcherDataStore.data.map { prefs ->
+        val rawJson = prefs[Keys.OTHER_CONTACTS_JSON] ?: return@map emptyList()
+        runCatching { json.decodeFromString<List<SeniorContact>>(rawJson) }.getOrElse { emptyList() }
+    }
+
     /** Flujo reactivo con el conjunto de packageNames permitidos por el cuidador. */
-    val allowedAppsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+    val allowedAppsFlow: Flow<Set<String>> = context.launcherDataStore.data.map { prefs ->
         prefs[Keys.ALLOWED_APPS] ?: emptySet()
+    }
+
+    /** Marca de tiempo hasta la cual el usuario ya revisó o descartó las llamadas perdidas. */
+    val lastMissedCallsClearedFlow: Flow<Long> = context.launcherDataStore.data.map { prefs ->
+        prefs[Keys.LAST_MISSED_CALLS_CLEARED] ?: 0L
+    }
+
+    /** Descarta los avisos de llamadas perdidas anteriores al instante indicado. */
+    suspend fun setLastMissedCallsCleared(timestampMillis: Long = System.currentTimeMillis()) {
+        context.launcherDataStore.edit { it[Keys.LAST_MISSED_CALLS_CLEARED] = timestampMillis }
     }
 
     /** Cambia entre tema claro y tema oscuro de alto contraste. */
     suspend fun setDarkTheme(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DARK_THEME] = enabled }
+        context.launcherDataStore.edit { it[Keys.DARK_THEME] = enabled }
+    }
+
+    /** Habilita o deshabilita la pantalla simplificada de WhatsApp. */
+    suspend fun setSimpleWhatsAppEnabled(enabled: Boolean) {
+        context.launcherDataStore.edit { it[Keys.SIMPLE_WHATSAPP_ENABLED] = enabled }
+    }
+
+    /** Permite o bloquea la respuesta por voz en mensajes de grupos de WhatsApp. */
+    suspend fun setAllowGroupReplyByVoice(allowed: Boolean) {
+        context.launcherDataStore.edit { it[Keys.ALLOW_GROUP_REPLY_VOICE] = allowed }
     }
 
     /** Marca el asistente inicial del cuidador como completado o pendiente. */
     suspend fun setOnboardingCompleted(completed: Boolean) {
-        context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+        context.launcherDataStore.edit {
+            it[Keys.ONBOARDING_COMPLETED] = completed
+            it[Keys.ONBOARDING_STEP] = 1
+        }
+    }
+
+    /** Guarda el paso actual del asistente inicial para no perder el progreso. */
+    suspend fun setOnboardingStep(step: Int) {
+        context.launcherDataStore.edit {
+            it[Keys.ONBOARDING_STEP] = step.coerceIn(1, 5)
+        }
     }
 
     /** Actualiza el número de llamada de emergencia (por defecto 112). */
     suspend fun setEmergencyNumber(number: String) {
         val cleaned = number.trim().ifEmpty { "112" }
-        context.dataStore.edit { it[Keys.EMERGENCY_NUMBER] = cleaned }
+        context.launcherDataStore.edit { it[Keys.EMERGENCY_NUMBER] = cleaned }
     }
 
     /** Guarda los botones visibles en la pantalla principal. */
     suspend fun setVisibleHomeButtons(buttons: Set<HomeActionId>) {
-        context.dataStore.edit { prefs ->
+        context.launcherDataStore.edit { prefs ->
             prefs[Keys.VISIBLE_HOME_BUTTONS] = buttons.map { it.name }.toSet()
+        }
+    }
+
+    /** Guarda el orden personalizado de los botones de la pantalla principal. */
+    suspend fun setHomeButtonOrder(order: List<HomeActionId>) {
+        val fullOrder = order.distinct() + HomeActionId.entries.filterNot { it in order }
+        context.launcherDataStore.edit { prefs ->
+            prefs[Keys.HOME_BUTTON_ORDER] = fullOrder.joinToString(",") { it.name }
         }
     }
 
     /** Guarda el conjunto de aplicaciones permitidas para el usuario senior. */
     suspend fun setAllowedApps(packageNames: Set<String>) {
-        context.dataStore.edit { it[Keys.ALLOWED_APPS] = packageNames }
+        context.launcherDataStore.edit { it[Keys.ALLOWED_APPS] = packageNames }
     }
 
     /** Guarda la lista completa de contactos favoritos serializada en JSON. */
     suspend fun saveContacts(contacts: List<SeniorContact>) {
-        context.dataStore.edit { prefs ->
+        context.launcherDataStore.edit { prefs ->
             prefs[Keys.CONTACTS_JSON] = json.encodeToString(contacts)
+        }
+    }
+
+    /** Guarda la lista de otros contactos serializada en JSON. */
+    suspend fun saveOtherContacts(contacts: List<SeniorContact>) {
+        context.launcherDataStore.edit { prefs ->
+            prefs[Keys.OTHER_CONTACTS_JSON] = json.encodeToString(contacts)
         }
     }
 
     /**
      * Configura o actualiza el PIN de 4 dígitos generando una nueva sal aleatoria
-     * y reiniciando cualquier bloqueo previo.
+     * y un código de recuperación de 6 dígitos que devuelve para apuntar en papel.
      */
-    suspend fun setPin(newPin: String) {
+    suspend fun setPin(newPin: String): String {
         require(PinSecurityHelper.isValidPinFormat(newPin)) {
             "El PIN debe tener exactamente 4 dígitos."
         }
         val salt = PinSecurityHelper.generateSalt()
         val hash = PinSecurityHelper.hashPin(newPin, salt)
-        context.dataStore.edit { prefs ->
+        val recoveryCode = PinSecurityHelper.generateRecoveryCode()
+
+        context.launcherDataStore.edit { prefs ->
             prefs[Keys.PIN_SALT] = salt
             prefs[Keys.PIN_HASH] = hash
+            prefs[Keys.PIN_RECOVERY_CODE] = recoveryCode
             prefs[Keys.PIN_FAILED_ATTEMPTS] = 0
             prefs[Keys.PIN_LOCKOUT_UNTIL] = 0L
         }
+        return recoveryCode
+    }
+
+    /**
+     * Restablece el PIN usando el código de recuperación de 6 dígitos.
+     */
+    suspend fun resetPinWithRecoveryCode(inputRecoveryCode: String, newPin: String): Boolean {
+        if (!PinSecurityHelper.isValidPinFormat(newPin)) return false
+        val prefs = context.launcherDataStore.data.first()
+        val storedRecovery = prefs[Keys.PIN_RECOVERY_CODE] ?: return false
+        if (storedRecovery.trim() != inputRecoveryCode.trim()) return false
+
+        setPin(newPin)
+        return true
     }
 
     /**
      * Comprueba si actualmente existe un bloqueo temporal activo por intentos fallidos.
      */
     suspend fun getRemainingLockoutSeconds(nowMillis: Long = System.currentTimeMillis()): Int {
-        val prefs = context.dataStore.data.first()
+        val prefs = context.launcherDataStore.data.first()
         val lockoutUntil = prefs[Keys.PIN_LOCKOUT_UNTIL] ?: 0L
         return PinSecurityHelper.remainingLockoutSeconds(lockoutUntil, nowMillis)
     }
@@ -148,7 +237,7 @@ class LauncherDataStore(private val context: Context) {
     ): PinVerificationResult {
         var result: PinVerificationResult = PinVerificationResult.NotConfigured
 
-        context.dataStore.edit { prefs ->
+        context.launcherDataStore.edit { prefs ->
             val storedHash = prefs[Keys.PIN_HASH].orEmpty()
             val storedSalt = prefs[Keys.PIN_SALT].orEmpty()
             if (storedHash.isEmpty() || storedSalt.isEmpty()) {
@@ -188,10 +277,85 @@ class LauncherDataStore(private val context: Context) {
         return result
     }
 
+    val savedAlarmsFlow: Flow<List<SeniorAlarm>> = context.launcherDataStore.data.map { prefs ->
+        val raw = prefs[Keys.SAVED_ALARMS_JSON]
+        if (raw.isNullOrBlank()) {
+            emptyList()
+        } else {
+            runCatching { json.decodeFromString<List<SeniorAlarm>>(raw) }.getOrDefault(emptyList())
+        }
+    }
+
+    suspend fun saveAlarms(alarms: List<SeniorAlarm>) {
+        context.launcherDataStore.edit { prefs ->
+            prefs[Keys.SAVED_ALARMS_JSON] = json.encodeToString(alarms)
+        }
+    }
+
+    suspend fun addOrUpdateAlarm(hour: Int, minute: Int, label: String = "Alarma"): SeniorAlarm {
+        val current = savedAlarmsFlow.first()
+        val existingIndex = current.indexOfFirst { it.hour == hour && it.minute == minute }
+        val updatedList = current.toMutableList()
+        val alarm = if (existingIndex >= 0) {
+            val updated = current[existingIndex].copy(isEnabled = true, label = label)
+            updatedList[existingIndex] = updated
+            updated
+        } else {
+            val newAlarm = SeniorAlarm(
+                id = "${hour}_${minute}_${System.currentTimeMillis()}",
+                hour = hour,
+                minute = minute,
+                isEnabled = true,
+                label = label
+            )
+            updatedList.add(newAlarm)
+            newAlarm
+        }
+        val sorted = updatedList.sortedWith(compareBy({ it.hour }, { it.minute }))
+        saveAlarms(sorted)
+        return alarm
+    }
+
+    suspend fun toggleAlarm(id: String, enabled: Boolean) {
+        val current = savedAlarmsFlow.first()
+        val updated = current.map {
+            if (it.id == id) it.copy(isEnabled = enabled) else it
+        }
+        saveAlarms(updated)
+    }
+
+    suspend fun deleteAlarm(id: String) {
+        val current = savedAlarmsFlow.first()
+        val updated = current.filterNot { it.id == id }
+        saveAlarms(updated)
+    }
+
+    /**
+     * Devuelve los valores de hash y sal del PIN actual para realizar copias de seguridad.
+     */
+    suspend fun getPinSecurityData(): Pair<String, String> {
+        val prefs = context.launcherDataStore.data.first()
+        return Pair(prefs[Keys.PIN_HASH].orEmpty(), prefs[Keys.PIN_SALT].orEmpty())
+    }
+
+    /**
+     * Restaura los valores de hash y sal del PIN desde una copia de seguridad.
+     */
+    suspend fun restorePinSecurityData(hash: String, salt: String) {
+        if (hash.isNotEmpty() && salt.isNotEmpty()) {
+            context.launcherDataStore.edit { prefs ->
+                prefs[Keys.PIN_HASH] = hash
+                prefs[Keys.PIN_SALT] = salt
+                prefs[Keys.PIN_FAILED_ATTEMPTS] = 0
+                prefs[Keys.PIN_LOCKOUT_UNTIL] = 0L
+            }
+        }
+    }
+
     /**
      * Restablece toda la configuración a los valores iniciales de fábrica.
      */
     suspend fun resetAll() {
-        context.dataStore.edit { it.clear() }
+        context.launcherDataStore.edit { it.clear() }
     }
 }
