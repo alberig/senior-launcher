@@ -16,3 +16,4 @@ app/build/
 bin/
 gen/
 out/
+.kotlin/
