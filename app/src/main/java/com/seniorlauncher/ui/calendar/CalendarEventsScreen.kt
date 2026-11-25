@@ -268,26 +268,44 @@ private fun CalendarEventItemCard(
                 )
             }
 
-            // Lugar (si existe)
+            // Lugar / Dirección (si existe)
             if (event.location.isNotBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    color = if (extraColors.isDark) Color(0xFF262C36) else Color(0xFFF1F5F9),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                        tint = SeniorPalette.EmergencyRed
-                    )
-                    Text(
-                        text = event.location,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = "Lugar o dirección",
+                            modifier = Modifier.size(28.dp),
+                            tint = SeniorPalette.EmergencyRed
+                        )
+                        Column {
+                            Text(
+                                text = "Lugar:",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = extraColors.accentText
+                            )
+                            Text(
+                                text = event.location,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
 
