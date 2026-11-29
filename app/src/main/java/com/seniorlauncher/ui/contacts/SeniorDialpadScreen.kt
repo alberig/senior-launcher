@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +55,7 @@ import com.seniorlauncher.ui.theme.SeniorPalette
 fun SeniorDialpadScreen(
     onBack: () -> Unit,
     onCallNumber: (String) -> Unit,
+    onSaveContact: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var dialedNumber by rememberSaveable { mutableStateOf("") }
@@ -166,6 +168,23 @@ fun SeniorDialpadScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Botón para guardar como nuevo contacto si hay un número escrito
+            if (dialedNumber.isNotBlank() && onSaveContact != null) {
+                SeniorWideButton(
+                    text = "Guardar número en la agenda",
+                    icon = Icons.Default.PersonAdd,
+                    containerColor = SeniorPalette.MessagesBlue,
+                    contentColor = Color.White,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        onSaveContact(dialedNumber.trim())
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 64.dp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             // Botón de llamada grande
             SeniorWideButton(

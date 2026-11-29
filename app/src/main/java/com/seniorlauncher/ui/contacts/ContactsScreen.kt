@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -107,6 +109,8 @@ fun ContactsScreen(
     var showRecentCalls by remember { mutableStateOf(false) }
     var showOtherContactsDialog by remember { mutableStateOf(false) }
     var showDialpad by remember { mutableStateOf(false) }
+    var contactToSavePhone by remember { mutableStateOf<String?>(null) }
+    var showAddContactDirectDialog by remember { mutableStateOf(false) }
 
     var hasCallLogPerm by remember {
         mutableStateOf(MissedCallsReader.hasCallLogPermission(context))
@@ -303,9 +307,40 @@ fun ContactsScreen(
             onCallNumber = { number ->
                 showDialpad = false
                 viewModel.callDirect(number)
+            },
+            onSaveContact = { number ->
+                contactToSavePhone = number
             }
         )
+        contactToSavePhone?.let { phoneNum ->
+            AddContactSimpleDialog(
+                initialPhone = phoneNum,
+                onSave = { name, phone ->
+                    viewModel.saveNewOtherContact(name, phone) { success ->
+                        if (success) {
+                            contactToSavePhone = null
+                            showDialpad = false
+                        }
+                    }
+                },
+                onDismiss = { contactToSavePhone = null }
+            )
+        }
         return
+    }
+
+    if (showAddContactDirectDialog) {
+        AddContactSimpleDialog(
+            initialPhone = "",
+            onSave = { name, phone ->
+                viewModel.saveNewOtherContact(name, phone) { success ->
+                    if (success) {
+                        showAddContactDirectDialog = false
+                    }
+                }
+            },
+            onDismiss = { showAddContactDirectDialog = false }
+        )
     }
 
     if (showOtherContactsDialog) {
@@ -314,6 +349,13 @@ fun ContactsScreen(
             onContactClick = { contact ->
                 showOtherContactsDialog = false
                 viewModel.selectContact(contact)
+            },
+            onAddNewContact = {
+                showOtherContactsDialog = false
+                showAddContactDirectDialog = true
+            },
+            onSortAlphabetically = {
+                viewModel.sortOtherContactsAlphabetically()
             },
             onDismiss = { showOtherContactsDialog = false }
         )
@@ -711,6 +753,8 @@ private fun ContactActionDialog(
 private fun OtherContactsDialog(
     contacts: List<SeniorContact>,
     onContactClick: (SeniorContact) -> Unit,
+    onAddNewContact: () -> Unit,
+    onSortAlphabetically: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val extraColors = LocalSeniorColors.current
@@ -722,7 +766,7 @@ private fun OtherContactsDialog(
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 8.dp, vertical = 16.dp),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(2.5.dp, extraColors.border)
@@ -730,14 +774,41 @@ private fun OtherContactsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Otros contactos",
                     style = MaterialTheme.typography.headlineLarge,
                     color = extraColors.accentText
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SeniorWideButton(
+                        text = "Añadir contacto",
+                        icon = Icons.Default.PersonAdd,
+                        containerColor = SeniorPalette.CallGreen,
+                        contentColor = Color.White,
+                        onClick = onAddNewContact,
+                        modifier = Modifier.weight(1f),
+                        minHeight = 58.dp
+                    )
+
+                    if (contacts.size > 1) {
+                        SeniorWideButton(
+                            text = "Ordenar A-Z",
+                            icon = Icons.Default.SortByAlpha,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            onClick = onSortAlphabetically,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 58.dp
+                        )
+                    }
+                }
 
                 if (contacts.isEmpty()) {
                     Box(
@@ -747,7 +818,7 @@ private fun OtherContactsDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No hay otros contactos añadidos.\n\nEl cuidador puede agregarlos desde Ayuda > Modo Cuidador > Contactos > Otros contactos.",
+                            text = "No hay otros contactos añadidos.\n\nPuedes pulsar 'Añadir nuevo contacto' arriba para guardar un número en la agenda.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
@@ -805,7 +876,7 @@ private fun OtherContactCard(
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
         border = BorderStroke(2.5.dp, extraColors.border),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
     ) {
         Row(
@@ -815,44 +886,32 @@ private fun OtherContactCard(
             ContactAvatar(
                 name = contact.name,
                 photoPath = contact.photoPath,
-                sizeDp = 60
+                sizeDp = 58
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = contact.name,
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 28.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = contact.phone,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 18.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Normal
                     ),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                color = SeniorPalette.CallGreen,
-                shape = CircleShape,
-                border = BorderStroke(2.dp, extraColors.border),
-                modifier = Modifier.size(48.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Call,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
             }
         }
     }

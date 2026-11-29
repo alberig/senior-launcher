@@ -119,17 +119,24 @@ object MissedCallsReader {
                     if (key.isEmpty()) continue
 
                     when (type) {
-                        CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE -> {
+                        CallLog.Calls.MISSED_TYPE -> {
                             val handledAt = latestHandledByKey[key] ?: 0L
-                            // Solo cuenta como perdida pendiente si ocurrió DESPUÉS de la última llamada hablada con esa persona
+                            // Solo cuenta como perdida pendiente si ocurrió DESPUÉS de la última llamada hablada o saliente con esa persona
                             if (date > handledAt) {
                                 missedByKey.getOrPut(key) { mutableListOf() }.add(
                                     RawCallEntry(rawNumber, cachedName, date)
                                 )
                             }
                         }
+                        CallLog.Calls.REJECTED_TYPE -> {
+                            // En dispositivos como Samsung, las llamadas salientes no descolgadas o colgadas
+                            // a veces se registran como REJECTED_TYPE (tipo 5). Si la persona mayor llamó y no le
+                            // descolgaron, esto cuenta como llamada saliente realizada por ella, NUNCA como llamada perdida suya.
+                            val prev = latestHandledByKey[key] ?: 0L
+                            if (date > prev) latestHandledByKey[key] = date
+                        }
                         CallLog.Calls.OUTGOING_TYPE -> {
-                            // Una llamada saliente posterior significa que ya intentó o devolvió la llamada
+                            // Una llamada saliente significa que ella llamó (descuelguen o no)
                             val prev = latestHandledByKey[key] ?: 0L
                             if (date > prev) latestHandledByKey[key] = date
                         }
@@ -235,8 +242,8 @@ object MissedCallsReader {
                     val photoPathOrUri = matchingFavorite?.photoPath ?: agendaInfo?.photoUri
 
                     val kind = when (type) {
-                        CallLog.Calls.OUTGOING_TYPE -> RecentCallKind.OUTGOING
-                        CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE -> RecentCallKind.MISSED
+                        CallLog.Calls.OUTGOING_TYPE, CallLog.Calls.REJECTED_TYPE -> RecentCallKind.OUTGOING
+                        CallLog.Calls.MISSED_TYPE -> RecentCallKind.MISSED
                         else -> RecentCallKind.INCOMING
                     }
 

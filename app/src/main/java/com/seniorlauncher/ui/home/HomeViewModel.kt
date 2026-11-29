@@ -86,21 +86,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openMessages() {
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(getApplication(), "APP_OPEN", "WhatsApp")
         val error = SystemAppLauncher.openMessagesOrWhatsApp(getApplication())
         if (error != null) _feedbackMessage.value = error
     }
 
     fun openCamera() {
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(getApplication(), "APP_OPEN", "Cámara")
         val error = SystemAppLauncher.openCamera(getApplication())
         if (error != null) _feedbackMessage.value = error
     }
 
     fun openPhotos() {
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(getApplication(), "APP_OPEN", "Fotos")
         val error = SystemAppLauncher.openPhotos(getApplication())
         if (error != null) _feedbackMessage.value = error
     }
 
     fun openInstagram() {
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(getApplication(), "APP_OPEN", "Instagram")
         val error = SystemAppLauncher.openInstagram(getApplication())
         if (error != null) _feedbackMessage.value = error
     }

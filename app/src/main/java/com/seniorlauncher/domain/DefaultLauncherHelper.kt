@@ -47,12 +47,30 @@ object DefaultLauncherHelper {
     }
 
     /**
-     * Abre los ajustes del sistema para cambiar o salir del launcher predeterminado.
+     * Abre directamente la pantalla de selección del launcher de inicio del sistema
+     * para que con 1 solo toque el usuario pueda seleccionar 'Inicio de One UI' (Samsung).
      */
     fun openHomeSettings(context: Context) {
         val intent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }
+    }
+
+    /**
+     * Intenta abrir directamente la pantalla principal de Samsung One UI Home.
+     */
+    fun launchSamsungHomeDirectly(context: Context): Boolean {
+        val samsungLauncherPkg = "com.sec.android.app.launcher"
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(samsungLauncherPkg)
+        return if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching {
+                context.startActivity(launchIntent)
+                true
+            }.getOrDefault(false)
+        } else {
+            false
+        }
     }
 }

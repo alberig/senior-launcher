@@ -259,7 +259,7 @@ private fun CalendarEventItemCard(
                     tint = extraColors.accentText
                 )
                 Text(
-                    text = event.formattedText,
+                    text = event.timeLabel.ifBlank { event.formattedText },
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold

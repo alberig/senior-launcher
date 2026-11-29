@@ -25,5 +25,8 @@ data class LauncherConfig(
     val buttonOrder: List<HomeActionId> = HomeActionId.entries,
     val simpleWhatsAppEnabled: Boolean = true,
     val allowGroupReplyByVoice: Boolean = false,
-    val customInCallUiEnabled: Boolean = true
+    val customInCallUiEnabled: Boolean = true,
+    val caregiverSmsReportEnabled: Boolean = true,
+    val caregiverSmsTargetPhone: String = "",
+    val lastCaregiverReportEpochDay: Long = 0L
 )

@@ -96,6 +96,13 @@ class ContactsViewModel(application: Application) : AndroidViewModel(application
         _selectedContact.value = contact
     }
 
+    fun sortOtherContactsAlphabetically() {
+        viewModelScope.launch {
+            app.contactRepository.sortOtherContactsAlphabetically()
+            _feedbackMessage.value = "Contactos ordenados alfabéticamente (A-Z)."
+        }
+    }
+
     fun selectMissedCall(missed: MissedCallItem) {
         _selectedMissedCall.value = missed
     }
@@ -120,6 +127,11 @@ class ContactsViewModel(application: Application) : AndroidViewModel(application
     fun callSelectedContact() {
         val contact = _selectedContact.value ?: return
         _selectedContact.value = null
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(
+            getApplication(),
+            "CALL_OUTGOING",
+            "A: ${contact.name}"
+        )
         val error = CallManager.callPhone(getApplication(), contact.phone)
         if (error != null) {
             _feedbackMessage.value = error
@@ -130,6 +142,11 @@ class ContactsViewModel(application: Application) : AndroidViewModel(application
         val missed = _selectedMissedCall.value ?: return
         _selectedMissedCall.value = null
         SeniorNotificationListener.dismissMissedCallNotifications()
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(
+            getApplication(),
+            "CALL_OUTGOING",
+            "Devolver llamada perdida a: ${missed.displayName.ifBlank { missed.number }}"
+        )
         val error = CallManager.callPhone(getApplication(), missed.number)
         if (error != null) {
             _feedbackMessage.value = error
@@ -153,13 +170,33 @@ class ContactsViewModel(application: Application) : AndroidViewModel(application
     fun videoCallSelectedContact() {
         val contact = _selectedContact.value ?: return
         _selectedContact.value = null
-        val message = CallManager.startWhatsAppVideoCall(getApplication(), contact.phone)
+        val message = CallManager.startWhatsAppVideoCall(getApplication(), contact.phone, contact.name)
         if (message != null) {
             _feedbackMessage.value = message
         }
+        refreshMissedCalls()
     }
 
     fun dismissFeedback() {
         _feedbackMessage.value = null
+    }
+
+    /**
+     * Guarda un nuevo contacto directamente en "Otros contactos" de forma sencilla.
+     */
+    fun saveNewOtherContact(name: String, phone: String, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = app.contactRepository.upsertOtherContact(
+                name = name,
+                rawPhone = phone
+            )
+            if (result.isSuccess) {
+                _feedbackMessage.value = "Contacto guardado correctamente en Otros contactos."
+                onComplete(true)
+            } else {
+                _feedbackMessage.value = result.exceptionOrNull()?.message ?: "Error al guardar el contacto."
+                onComplete(false)
+            }
+        }
     }
 }

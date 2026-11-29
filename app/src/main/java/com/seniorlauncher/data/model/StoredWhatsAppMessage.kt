@@ -35,7 +35,9 @@ data class StoredWhatsAppMessage(
     val jid: String? = null,
     val lastSentReply: String? = null,
     val readTextCount: Int = 0,
-    val isDismissed: Boolean = false
+    val isDismissed: Boolean = false,
+    val lineTimestamps: List<Long> = emptyList(),
+    val groupPhotoPath: String? = null
 ) {
     val isExpired: Boolean
         get() = (System.currentTimeMillis() - timestampMillis) > MAX_AGE_MILLIS

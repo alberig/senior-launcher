@@ -50,6 +50,7 @@ enum class LauncherRoute {
     CAREGIVER_APPS,
     CAREGIVER_SETTINGS,
     CAREGIVER_PERMISSIONS,
+    CAREGIVER_SYSTEM_NOTIFS,
     ONBOARDING_PERMISSIONS,
     ONBOARDING_CONTACTS,
     ONBOARDING_APPS
@@ -210,26 +211,40 @@ class MainActivity : ComponentActivity() {
                         LauncherRoute.CAREGIVER_DASHBOARD -> {
                             BackHandler { navigateToRoute(LauncherRoute.HOME) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
-                            CaregiverDashboardScreen(
-                                viewModel = caregiverViewModel,
-                                onBack = { navigateToRoute(LauncherRoute.HOME) },
-                                onEditContacts = { navigateToRoute(LauncherRoute.CAREGIVER_CONTACTS) },
-                                onSelectApps = { navigateToRoute(LauncherRoute.CAREGIVER_APPS) },
-                                onOpenSettings = { navigateToRoute(LauncherRoute.CAREGIVER_SETTINGS) },
-                                onOpenPermissions = { navigateToRoute(LauncherRoute.CAREGIVER_PERMISSIONS) },
-                                onRestartOnboarding = {
-                                    homeViewModel.setOnboardingStep(1)
-                                    caregiverViewModel.resetOnboarding()
-                                    navigateToRoute(LauncherRoute.HOME)
-                                }
-                            )
+                            com.seniorlauncher.ui.theme.CaregiverTheme(darkTheme = config.darkTheme) {
+                                CaregiverDashboardScreen(
+                                    viewModel = caregiverViewModel,
+                                    onBack = { navigateToRoute(LauncherRoute.HOME) },
+                                    onEditContacts = { navigateToRoute(LauncherRoute.CAREGIVER_CONTACTS) },
+                                    onSelectApps = { navigateToRoute(LauncherRoute.CAREGIVER_APPS) },
+                                    onOpenSettings = { navigateToRoute(LauncherRoute.CAREGIVER_SETTINGS) },
+                                    onOpenPermissions = { navigateToRoute(LauncherRoute.CAREGIVER_PERMISSIONS) },
+                                    onOpenSystemNotifications = { navigateToRoute(LauncherRoute.CAREGIVER_SYSTEM_NOTIFS) },
+                                    onRestartOnboarding = {
+                                        homeViewModel.setOnboardingStep(1)
+                                        caregiverViewModel.resetOnboarding()
+                                        navigateToRoute(LauncherRoute.HOME)
+                                    }
+                                )
+                            }
                         }
 
                         LauncherRoute.CAREGIVER_PERMISSIONS -> {
                             BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
-                            CaregiverPermissionsScreen(
-                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
-                            )
+                            com.seniorlauncher.ui.theme.CaregiverTheme(darkTheme = config.darkTheme) {
+                                CaregiverPermissionsScreen(
+                                    onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                                )
+                            }
+                        }
+
+                        LauncherRoute.CAREGIVER_SYSTEM_NOTIFS -> {
+                            BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                            com.seniorlauncher.ui.theme.CaregiverTheme(darkTheme = config.darkTheme) {
+                                com.seniorlauncher.ui.caregiver.CaregiverSystemNotificationsScreen(
+                                    onNavigateBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                                )
+                            }
                         }
 
                         LauncherRoute.ONBOARDING_PERMISSIONS -> {
@@ -246,28 +261,34 @@ class MainActivity : ComponentActivity() {
                         LauncherRoute.CAREGIVER_CONTACTS -> {
                             BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
-                            EditContactsScreen(
-                                viewModel = caregiverViewModel,
-                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
-                            )
+                            com.seniorlauncher.ui.theme.CaregiverTheme(darkTheme = config.darkTheme) {
+                                EditContactsScreen(
+                                    viewModel = caregiverViewModel,
+                                    onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                                )
+                            }
                         }
 
                         LauncherRoute.CAREGIVER_APPS -> {
                             BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
-                            SelectAppsScreen(
-                                viewModel = caregiverViewModel,
-                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
-                            )
+                            com.seniorlauncher.ui.theme.CaregiverTheme(darkTheme = config.darkTheme) {
+                                SelectAppsScreen(
+                                    viewModel = caregiverViewModel,
+                                    onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                                )
+                            }
                         }
 
                         LauncherRoute.CAREGIVER_SETTINGS -> {
                             BackHandler { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
                             val caregiverViewModel: CaregiverViewModel = viewModel()
-                            SettingsScreen(
-                                viewModel = caregiverViewModel,
-                                onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
-                            )
+                            com.seniorlauncher.ui.theme.CaregiverTheme(darkTheme = config.darkTheme) {
+                                SettingsScreen(
+                                    viewModel = caregiverViewModel,
+                                    onBack = { navigateToRoute(LauncherRoute.CAREGIVER_DASHBOARD) }
+                                )
+                            }
                         }
 
                         LauncherRoute.ONBOARDING_CONTACTS -> {

@@ -38,5 +38,7 @@ class SeniorLauncherApp : Application() {
             whatsAppRepository
         )
         appPackageManager = AppPackageManager(this)
+        com.seniorlauncher.domain.CaregiverReportHelper.scheduleNextWeeklyCheck(this)
+        com.seniorlauncher.domain.SeniorAnalyticsManager.schedulePeriodicTasks(this)
     }
 }

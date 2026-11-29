@@ -3,10 +3,13 @@ package com.seniorlauncher.data.local
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.seniorlauncher.data.model.SeniorContact
 import com.seniorlauncher.data.model.StoredWhatsAppMessage
 import com.seniorlauncher.data.model.WhatsAppMessageMediaKind
+import com.seniorlauncher.domain.MissedCallsReader
 import com.seniorlauncher.domain.WhatsAppReplyAction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,7 +24,7 @@ import java.util.UUID
  * 3. Cero registros en Logcat (prohibido loggear remitentes, textos o audios).
  * 4. Métodos para insertar desde notificaciones, marcar y eliminar tras respuesta.
  */
-class WhatsAppRepository(private val context: Context) {
+class WhatsAppRepository(val context: Context) {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -46,6 +49,11 @@ class WhatsAppRepository(private val context: Context) {
         parsed.filter { (now - it.timestampMillis) <= StoredWhatsAppMessage.MAX_AGE_MILLIS }
             .sortedByDescending { it.timestampMillis }
             .take(StoredWhatsAppMessage.MAX_MESSAGES)
+    }
+
+    suspend fun getUnreadMessages(): List<StoredWhatsAppMessage> {
+        val list = messagesFlow.first()
+        return list.filter { !it.isDismissed && it.readTextCount == 0 }
     }
 
     /**
@@ -91,62 +99,136 @@ class WhatsAppRepository(private val context: Context) {
             // Si ya existe un hilo previo para este remitente (o grupo), actualizamos la conversación
             // unificándola en una sola tarjeta con el texto más reciente acumulado
             val cleanActionGroup = action.groupTitle?.replace("\u200E", "")?.replace("\u200F", "")?.trim()
+            val actionKey = MissedCallsReader.phoneMatchKey(action.senderName)
+            val actionJidKey = action.jid?.let { MissedCallsReader.phoneMatchKey(it) } ?: ""
+
+            // Intentar resolver el nombre del contacto si el remitente viene como número o si coincide por teléfono
+            val allContacts = runCatching {
+                val rawContacts = prefs[stringPreferencesKey("contacts_json")]
+                val rawOthers = prefs[stringPreferencesKey("other_contacts_json")]
+                val list1 = rawContacts?.let { json.decodeFromString<List<SeniorContact>>(it) }.orEmpty()
+                val list2 = rawOthers?.let { json.decodeFromString<List<SeniorContact>>(it) }.orEmpty()
+                list1 + list2
+            }.getOrElse { emptyList() }
+
+            val matchedContact = if (!action.isGroup) {
+                allContacts.firstOrNull { contact ->
+                    contact.name.equals(action.senderName, ignoreCase = true) ||
+                    (actionKey.isNotEmpty() && MissedCallsReader.phoneMatchKey(contact.phone) == actionKey) ||
+                    (actionJidKey.isNotEmpty() && MissedCallsReader.phoneMatchKey(contact.phone) == actionJidKey)
+                }
+            } else null
+
+            val effectiveSenderName = if (matchedContact != null) {
+                matchedContact.name
+            } else {
+                action.senderName
+            }
+
             val existingIndex = nonExpired.indexOfFirst {
                 if (action.isGroup) {
                     val prevGroup = it.groupTitle?.replace("\u200E", "")?.replace("\u200F", "")?.trim()
                     it.isGroup && prevGroup.equals(cleanActionGroup, ignoreCase = true)
                 } else {
+                    val prevKey = MissedCallsReader.phoneMatchKey(it.senderName)
+                    val prevJidKey = it.jid?.let { jid -> MissedCallsReader.phoneMatchKey(jid) } ?: ""
                     !it.isGroup && (
                         (action.jid != null && it.jid == action.jid) ||
-                        (it.senderName.equals(action.senderName, ignoreCase = true))
+                        (it.senderName.equals(action.senderName, ignoreCase = true)) ||
+                        (matchedContact != null && it.senderName.equals(matchedContact.name, ignoreCase = true)) ||
+                        (actionKey.isNotEmpty() && prevKey.isNotEmpty() && prevKey == actionKey) ||
+                        (actionJidKey.isNotEmpty() && prevJidKey.isNotEmpty() && prevJidKey == actionJidKey)
                     )
                 }
             }
 
-            // Para grupos, prefijar el nombre del remitente si la línea no lo incluye ya
-            // Ej: "Robert: Pero Vd quien es"
-            val formattedIncomingText = if (action.isGroup && action.senderName.isNotBlank() && !action.messageText.startsWith("${action.senderName}:")) {
-                "${action.senderName}: ${action.messageText.trim()}"
+            // Para grupos o mensajes múltiples de MessagingStyle:
+            // Si la acción trae la lista completa de mensajes (allMessages), incorporamos los mensajes nuevos
+            val incomingItems = if (action.allMessages.isNotEmpty()) {
+                action.allMessages
             } else {
-                action.messageText.trim()
+                listOf(
+                    com.seniorlauncher.domain.WhatsAppChatMessageItem(
+                        senderName = action.senderName,
+                        text = action.messageText,
+                        timestampMillis = action.postTime.takeIf { it > 0 } ?: now
+                    )
+                )
             }
+
+            fun formatLine(sender: String, msgTxt: String): String {
+                return if (action.isGroup && sender.isNotBlank() && !msgTxt.startsWith("$sender:")) {
+                    "$sender: ${msgTxt.trim()}"
+                } else {
+                    msgTxt.trim()
+                }
+            }
+
+            val postTime = action.postTime.takeIf { it > 0 } ?: now
 
             val newMessage = if (existingIndex >= 0) {
                 val previous = nonExpired[existingIndex]
                 val previousLines = previous.text.lines().map { it.trim() }.filter { it.isNotBlank() }
-                val newIncoming = formattedIncomingText
                 
-                // Si la línea entrante ya es la última o ya está en las líneas existentes, no repetirla
-                val combinedText = when {
-                    previous.text == newIncoming -> previous.text
-                    previousLines.contains(newIncoming) -> previous.text
-                    previousLines.any { it.endsWith(action.messageText.trim()) } -> previous.text
-                    else -> "${previous.text}\n$newIncoming"
+                var runningText = previous.text
+                var runningStamps = if (previous.lineTimestamps.size == previousLines.size) {
+                    previous.lineTimestamps
+                } else {
+                    List(previousLines.size) { previous.timestampMillis }
                 }
+
+                for (item in incomingItems) {
+                    val line = formatLine(item.senderName, item.text)
+                    val currentLines = runningText.lines().map { it.trim() }.filter { it.isNotBlank() }
+                    val isDuplicate = runningText == line ||
+                            currentLines.contains(line) ||
+                            currentLines.any { it.endsWith(item.text.trim()) }
+
+                    if (!isDuplicate) {
+                        runningText = if (runningText.isBlank()) line else "$runningText\n$line"
+                        runningStamps = runningStamps + (item.timestampMillis.takeIf { it > 0 } ?: postTime)
+                    }
+                }
+
                 previous.copy(
-                    senderName = action.senderName,
-                    text = combinedText,
+                    senderName = effectiveSenderName,
+                    text = runningText,
                     mediaKind = mediaKind,
-                    timestampMillis = action.postTime.takeIf { it > 0 } ?: now,
+                    timestampMillis = maxOf(previous.timestampMillis, postTime),
                     notificationKey = action.notificationKey,
                     canReplyDirectly = true,
                     jid = action.jid ?: previous.jid,
                     groupTitle = cleanActionGroup ?: previous.groupTitle,
-                    isDismissed = false
+                    isDismissed = false,
+                    lineTimestamps = runningStamps,
+                    groupPhotoPath = action.groupPhotoPath ?: previous.groupPhotoPath
                 )
             } else {
+                val linesList = mutableListOf<String>()
+                val stampsList = mutableListOf<Long>()
+                for (item in incomingItems) {
+                    val line = formatLine(item.senderName, item.text)
+                    if (!linesList.contains(line)) {
+                        linesList.add(line)
+                        stampsList.add(item.timestampMillis.takeIf { it > 0 } ?: postTime)
+                    }
+                }
+                val combined = linesList.joinToString("\n")
+
                 StoredWhatsAppMessage(
                     id = UUID.randomUUID().toString(),
-                    senderName = action.senderName,
-                    text = formattedIncomingText,
+                    senderName = effectiveSenderName,
+                    text = combined,
                     isGroup = action.isGroup,
                     groupTitle = cleanActionGroup,
                     mediaKind = mediaKind,
-                    timestampMillis = action.postTime.takeIf { it > 0 } ?: now,
+                    timestampMillis = postTime,
                     notificationKey = action.notificationKey,
                     canReplyDirectly = true,
                     jid = action.jid,
-                    isDismissed = false
+                    isDismissed = false,
+                    lineTimestamps = stampsList,
+                    groupPhotoPath = action.groupPhotoPath
                 )
             }
 
@@ -161,6 +243,11 @@ class WhatsAppRepository(private val context: Context) {
                 .take(StoredWhatsAppMessage.MAX_MESSAGES)
 
             prefs[Keys.STORED_MESSAGES_JSON] = json.encodeToString(updated)
+            com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(
+                context,
+                "MESSAGE_RECEIVED",
+                newMessage.senderName.ifBlank { "WhatsApp" }
+            )
         }
     }
 
@@ -177,18 +264,33 @@ class WhatsAppRepository(private val context: Context) {
             }.getOrElse { emptyList() }
 
             val replyLine = "Tú: ${sentText.trim()}"
+            val replyNow = System.currentTimeMillis()
 
             val updated = currentList.map { msg ->
                 if (msg.id == messageId) {
+                    val prevLines = msg.text.lines().map { it.trim() }.filter { it.isNotBlank() }
+                    val baseStamps = if (msg.lineTimestamps.size == prevLines.size) {
+                        msg.lineTimestamps
+                    } else {
+                        List(prevLines.size) { msg.timestampMillis }
+                    }
                     val combinedText = if (msg.text.isBlank()) {
                         replyLine
                     } else {
                         "${msg.text.trim()}\n$replyLine"
                     }
+                    val updatedStamps = if (msg.text.isBlank()) {
+                        listOf(replyNow)
+                    } else {
+                        baseStamps + replyNow
+                    }
                     msg.copy(
                         text = combinedText,
                         lastSentReply = sentText,
-                        timestampMillis = System.currentTimeMillis()
+                        timestampMillis = replyNow,
+                        lineTimestamps = updatedStamps,
+                        mediaKind = WhatsAppMessageMediaKind.NONE,
+                        isDismissed = false
                     )
                 } else {
                     msg
@@ -221,23 +323,46 @@ class WhatsAppRepository(private val context: Context) {
             }
 
             val now = System.currentTimeMillis()
+            val replyLine = "Tú: ${sentText.trim()}"
+
             val updatedItem = if (existingIndex >= 0) {
-                currentList[existingIndex].copy(
+                val prev = currentList[existingIndex]
+                val prevLines = prev.text.lines().map { it.trim() }.filter { it.isNotBlank() }
+                val prevText = prev.text.trim()
+                val isBlankOrStarting = prevText.isBlank() || prevText == "Conversación iniciada"
+                val newText = when {
+                    isBlankOrStarting -> replyLine
+                    else -> "$prevText\n$replyLine"
+                }
+                val baseStamps = if (prev.lineTimestamps.size == prevLines.size) {
+                    prev.lineTimestamps
+                } else {
+                    List(prevLines.size) { prev.timestampMillis }
+                }
+                val newStamps = if (isBlankOrStarting) {
+                    listOf(now)
+                } else {
+                    baseStamps + now
+                }
+                prev.copy(
+                    text = newText,
                     lastSentReply = sentText,
                     timestampMillis = now,
                     jid = jid,
-                    isDismissed = false
+                    isDismissed = false,
+                    lineTimestamps = newStamps
                 )
             } else {
                 StoredWhatsAppMessage(
                     id = UUID.randomUUID().toString(),
                     senderName = recipientName,
-                    text = "Conversación iniciada",
+                    text = replyLine,
                     isGroup = false,
                     timestampMillis = now,
                     jid = jid,
                     lastSentReply = sentText,
-                    isDismissed = false
+                    isDismissed = false,
+                    lineTimestamps = listOf(now)
                 )
             }
 
@@ -262,22 +387,54 @@ class WhatsAppRepository(private val context: Context) {
                 json.decodeFromString<List<StoredWhatsAppMessage>>(rawJson)
             }.getOrElse { emptyList() }
 
+            val allContacts = runCatching {
+                val rawContacts = prefs[stringPreferencesKey("contacts_json")]
+                val rawOthers = prefs[stringPreferencesKey("other_contacts_json")]
+                val list1 = rawContacts?.let { json.decodeFromString<List<SeniorContact>>(it) }.orEmpty()
+                val list2 = rawOthers?.let { json.decodeFromString<List<SeniorContact>>(it) }.orEmpty()
+                list1 + list2
+            }.getOrElse { emptyList() }
+
             // Primero limpiamos líneas técnicas y normalizamos títulos de grupos
             val cleanedList = currentList.mapNotNull { msg ->
+                val matchingContact = if (!msg.isGroup) {
+                    val sKey = MissedCallsReader.phoneMatchKey(msg.senderName)
+                    val jKey = msg.jid?.let { MissedCallsReader.phoneMatchKey(it) } ?: ""
+                    allContacts.firstOrNull { contact ->
+                        contact.name.equals(msg.senderName, ignoreCase = true) ||
+                        (sKey.isNotEmpty() && MissedCallsReader.phoneMatchKey(contact.phone) == sKey) ||
+                        (jKey.isNotEmpty() && MissedCallsReader.phoneMatchKey(contact.phone) == jKey)
+                    }
+                } else null
+
+                val resolvedSenderName = matchingContact?.name ?: msg.senderName
                 val filteredLines = msg.text.lines()
                     .map { it.trim() }
                     .filter { line ->
                         val lower = line.lowercase()
-                        !lower.contains("esperando el mensaje") && !lower.contains("waiting for this message")
+                        !lower.contains("esperando el mensaje") &&
+                            !lower.contains("waiting for this message") &&
+                            line != "Conversación iniciada"
                     }
-                if (filteredLines.isEmpty()) {
+                val resolvedText = if (filteredLines.isEmpty()) {
+                    if (!msg.lastSentReply.isNullOrBlank()) {
+                        "Tú: ${msg.lastSentReply.trim()}"
+                    } else {
+                        null
+                    }
+                } else {
+                    filteredLines.joinToString("\n")
+                }
+
+                if (resolvedText == null) {
                     null
                 } else {
                     val normalizedGroup = if (msg.isGroup) {
                         msg.groupTitle?.replace(Regex("""\s*\(\d+\s+mensajes?\)\s*""", RegexOption.IGNORE_CASE), "")?.trim()
                     } else msg.groupTitle
                     msg.copy(
-                        text = filteredLines.joinToString("\n"),
+                        senderName = resolvedSenderName,
+                        text = resolvedText,
                         groupTitle = normalizedGroup
                     )
                 }
@@ -327,6 +484,80 @@ class WhatsAppRepository(private val context: Context) {
                 val lineCount = target.text.lines().filter { it.isNotBlank() }.size
                 val updated = currentList.toMutableList()
                 updated[index] = target.copy(readTextCount = lineCount)
+                prefs[Keys.STORED_MESSAGES_JSON] = json.encodeToString(updated)
+            }
+        }
+    }
+
+    /**
+     * Archiva todas las conversaciones que ya fueron leídas o respondidas (readTextCount >= lineCount)
+     * únicamente al salir de la pantalla de WhatsApp (pulsar Volver / Atrás).
+     * Esto evita que una tarjeta desaparezca de la pantalla mientras la persona mayor aún la está mirando.
+     */
+    suspend fun archiveReadMessagesOnExit() {
+        context.launcherDataStore.edit { prefs ->
+            val rawJson = prefs[Keys.STORED_MESSAGES_JSON] ?: return@edit
+            val currentList = runCatching {
+                json.decodeFromString<List<StoredWhatsAppMessage>>(rawJson)
+            }.getOrElse { emptyList() }
+
+            var modified = false
+            val updated = currentList.map { msg ->
+                val lines = msg.text.lines().filter { it.isNotBlank() }
+                val lineCount = lines.size
+                val lastLineIsOutgoing = lines.lastOrNull()?.let {
+                    it.startsWith("Tú:", ignoreCase = true) || it.startsWith("You:", ignoreCase = true)
+                } ?: false
+
+                // Si el último mensaje fue enviado por el usuario, queremos que permanezca en recientes
+                // visible para que el mayor vea que su mensaje se envió y está en curso la conversación.
+                // Solo se archiva automáticamente al salir si el último mensaje fue entrante y ya se leyó por completo.
+                val isFullyRead = !lastLineIsOutgoing && msg.readTextCount >= lineCount && lineCount > 0
+                if (isFullyRead && !msg.isDismissed) {
+                    modified = true
+                    msg.copy(isDismissed = true)
+                } else {
+                    msg
+                }
+            }
+
+            if (modified) {
+                prefs[Keys.STORED_MESSAGES_JSON] = json.encodeToString(updated)
+            }
+        }
+    }
+
+    /**
+     * Marca como quitada/archivada una conversación a partir de la clave de notificación o nombre del grupo/remitente.
+     * Se usa para sincronizar automáticamente el estado cuando la notificación desaparece del sistema o se lee.
+     */
+    suspend fun dismissByNotificationKeyOrSender(key: String?, senderOrGroupName: String?) {
+        if (key.isNullOrBlank() && senderOrGroupName.isNullOrBlank()) return
+        context.launcherDataStore.edit { prefs ->
+            val rawJson = prefs[Keys.STORED_MESSAGES_JSON] ?: return@edit
+            val currentList = runCatching {
+                json.decodeFromString<List<StoredWhatsAppMessage>>(rawJson)
+            }.getOrElse { emptyList() }
+
+            val cleanTarget = senderOrGroupName?.replace("\u200E", "")?.replace("\u200F", "")?.trim()
+            var modified = false
+            val updated = currentList.map { msg ->
+                val matchesKey = key != null && msg.notificationKey == key
+                val matchesGroup = msg.isGroup && cleanTarget != null &&
+                        msg.groupTitle?.replace("\u200E", "")?.replace("\u200F", "")?.trim().equals(cleanTarget, ignoreCase = true)
+                val matchesSender = !msg.isGroup && cleanTarget != null &&
+                        msg.senderName.equals(cleanTarget, ignoreCase = true)
+
+                if ((matchesKey || matchesGroup || matchesSender) && !msg.isDismissed) {
+                    modified = true
+                    val lineCount = msg.text.lines().filter { it.isNotBlank() }.size
+                    msg.copy(isDismissed = true, readTextCount = lineCount)
+                } else {
+                    msg
+                }
+            }
+
+            if (modified) {
                 prefs[Keys.STORED_MESSAGES_JSON] = json.encodeToString(updated)
             }
         }

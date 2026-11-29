@@ -53,6 +53,9 @@ class LauncherDataStore(private val context: Context) {
         val ALLOW_GROUP_REPLY_VOICE = booleanPreferencesKey("allow_group_reply_voice")
         val CUSTOM_IN_CALL_UI_ENABLED = booleanPreferencesKey("custom_in_call_ui_enabled")
         val SAVED_ALARMS_JSON = stringPreferencesKey("saved_alarms_json")
+        val CAREGIVER_SMS_REPORT_ENABLED = booleanPreferencesKey("caregiver_sms_report_enabled")
+        val CAREGIVER_SMS_TARGET_PHONE = stringPreferencesKey("caregiver_sms_target_phone")
+        val LAST_CAREGIVER_REPORT_EPOCH_DAY = longPreferencesKey("last_caregiver_report_epoch_day")
     }
 
     /** Flujo reactivo con la configuración general del launcher. */
@@ -84,7 +87,10 @@ class LauncherDataStore(private val context: Context) {
             buttonOrder = fullOrder,
             simpleWhatsAppEnabled = prefs[Keys.SIMPLE_WHATSAPP_ENABLED] ?: true,
             allowGroupReplyByVoice = prefs[Keys.ALLOW_GROUP_REPLY_VOICE] ?: false,
-            customInCallUiEnabled = prefs[Keys.CUSTOM_IN_CALL_UI_ENABLED] ?: true
+            customInCallUiEnabled = prefs[Keys.CUSTOM_IN_CALL_UI_ENABLED] ?: true,
+            caregiverSmsReportEnabled = prefs[Keys.CAREGIVER_SMS_REPORT_ENABLED] ?: true,
+            caregiverSmsTargetPhone = prefs[Keys.CAREGIVER_SMS_TARGET_PHONE].orEmpty(),
+            lastCaregiverReportEpochDay = prefs[Keys.LAST_CAREGIVER_REPORT_EPOCH_DAY] ?: 0L
         )
     }
 
@@ -113,6 +119,18 @@ class LauncherDataStore(private val context: Context) {
     /** Descarta los avisos de llamadas perdidas anteriores al instante indicado. */
     suspend fun setLastMissedCallsCleared(timestampMillis: Long = System.currentTimeMillis()) {
         context.launcherDataStore.edit { it[Keys.LAST_MISSED_CALLS_CLEARED] = timestampMillis }
+    }
+
+    suspend fun setCaregiverSmsReportEnabled(enabled: Boolean) {
+        context.launcherDataStore.edit { it[Keys.CAREGIVER_SMS_REPORT_ENABLED] = enabled }
+    }
+
+    suspend fun setCaregiverSmsTargetPhone(phone: String) {
+        context.launcherDataStore.edit { it[Keys.CAREGIVER_SMS_TARGET_PHONE] = phone.trim() }
+    }
+
+    suspend fun setLastCaregiverReportEpochDay(epochDay: Long) {
+        context.launcherDataStore.edit { it[Keys.LAST_CAREGIVER_REPORT_EPOCH_DAY] = epochDay }
     }
 
     /** Cambia entre tema claro y tema oscuro de alto contraste. */

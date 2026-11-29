@@ -74,11 +74,19 @@ fun SeniorTileButton(
     // En escalas de fuente muy altas o cuando hay etiqueta de aviso, el icono reduce ligeramente su tamaño
     // para dejar espacio completo al texto grande sin recortarlo ni truncarlo
     val iconSize = when {
-        badgeText != null || fontScale > 1.5f -> 30.dp
+        fontScale >= 1.6f -> 26.dp
+        badgeText != null || fontScale > 1.3f -> 30.dp
         else -> 38.dp
     }
-    val effectiveTextSize = 22.sp
-    val badgeFontSize = 15.sp
+    val effectiveTextSize = when {
+        fontScale >= 1.6f -> 19.sp
+        fontScale >= 1.3f -> 20.sp
+        else -> 22.sp
+    }
+    val badgeFontSize = when {
+        fontScale >= 1.5f -> 13.sp
+        else -> 15.sp
+    }
 
     Button(
         onClick = {

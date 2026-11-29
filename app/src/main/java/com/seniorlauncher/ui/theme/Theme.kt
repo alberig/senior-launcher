@@ -117,3 +117,21 @@ fun SeniorLauncherTheme(
         )
     }
 }
+
+/**
+ * Tema específico para el Modo Cuidador.
+ * Utiliza tipografía estándar de MaterialTheme (tamaños normales para un adulto/cuidador)
+ * en lugar de la tipografía gigante para personas mayores.
+ */
+@Composable
+fun CaregiverTheme(
+    darkTheme: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val colorScheme = if (darkTheme) DarkHighContrastScheme else LightHighContrastScheme
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = androidx.compose.material3.Typography(),
+        content = content
+    )
+}

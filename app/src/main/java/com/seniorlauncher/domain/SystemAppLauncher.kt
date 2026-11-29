@@ -61,9 +61,16 @@ object SystemAppLauncher {
     }
 
     /**
-     * Abre la galería o aplicación de fotos.
+     * Abre Google Fotos con máxima prioridad; si no está disponible,
+     * recurre a la galería genérica del sistema.
      */
     fun openPhotos(context: Context): String? {
+        val googlePhotosIntent = context.packageManager.getLaunchIntentForPackage("com.google.android.apps.photos")
+        if (googlePhotosIntent != null) {
+            googlePhotosIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (startSafely(context, googlePhotosIntent)) return null
+        }
+
         val galleryCategory = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_APP_GALLERY)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -75,13 +82,7 @@ object SystemAppLauncher {
         }
         if (startSafely(context, viewImages)) return null
 
-        val photosPkg = context.packageManager.getLaunchIntentForPackage("com.google.android.apps.photos")
-        if (photosPkg != null) {
-            photosPkg.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (startSafely(context, photosPkg)) return null
-        }
-
-        return "No se encontró la galería de fotos."
+        return "No se encontró la aplicación de fotos ni la galería."
     }
 
     /**

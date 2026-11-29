@@ -199,8 +199,6 @@ fun HomeScreen(
         .filter { it in visibleButtons }
         .mapNotNull { tileById[it] }
 
-    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    val isLargeFontMode = fontScale >= 1.5f
     val rows = visibleTiles.chunked(2)
 
     Surface(
@@ -211,7 +209,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             HeaderBar(
@@ -220,69 +218,45 @@ fun HomeScreen(
                 onOpenCalendar = onOpenCalendar
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Cuadrícula central:
-            // - A escala normal (< 1.5): 2 columnas sin scroll para no desorientar.
-            // - Con fontScale alto (>= 1.5): 1 columna con scroll cómodo, con EMERGENCIA y Ayuda siempre fijas abajo.
-            if (isLargeFontMode) {
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 6.dp)
-                ) {
-                    items(visibleTiles, key = { it.id.name }) { tile ->
-                        SeniorTileButton(
-                            text = tile.label,
-                            icon = tile.icon,
-                            containerColor = tile.containerColor,
-                            contentColor = tile.contentColor,
-                            badgeText = tile.badgeText,
-                            onClick = tile.onClick,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 82.dp)
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    rows.forEach { rowTiles ->
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            rowTiles.forEach { tile ->
-                                SeniorTileButton(
-                                    text = tile.label,
-                                    icon = tile.icon,
-                                    containerColor = tile.containerColor,
-                                    contentColor = tile.contentColor,
-                                    badgeText = tile.badgeText,
-                                    onClick = tile.onClick,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxSize()
-                                )
-                            }
-                            if (rowTiles.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+            // Cuadrícula central de 2 columnas sin scroll:
+            // Ocupa todo el espacio disponible entre la cabecera y la barra fija inferior,
+            // adaptándose limpiamente independientemente del tamaño de fuente del sistema.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rows.forEach { rowTiles ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowTiles.forEach { tile ->
+                            SeniorTileButton(
+                                text = tile.label,
+                                icon = tile.icon,
+                                containerColor = tile.containerColor,
+                                contentColor = tile.contentColor,
+                                badgeText = tile.badgeText,
+                                onClick = tile.onClick,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                            )
+                        }
+                        if (rowTiles.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Barra inferior fija: EMERGENCIA (mantener pulsado 3s) + Ayuda
             Row(

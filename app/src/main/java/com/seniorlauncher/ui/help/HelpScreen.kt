@@ -120,10 +120,6 @@ fun HelpScreen(
                     title = "Botón rojo EMERGENCIA",
                     body = "Si necesitas ayuda urgente, mantén pulsado el botón rojo durante 3 segundos. Se iniciará una cuenta atrás de 20 segundos que puedes cancelar en cualquier momento con un solo toque. Al terminar, enviará de inmediato un SMS con tu posición a tus familiares y abrirá el 112 en el teléfono."
                 )
-                HelpCard(
-                    title = "Respaldo SOS físico de Samsung",
-                    body = "Como respaldo adicional del teléfono, puedes configurar en Ajustes de Samsung el envío de SOS pulsando 3 veces seguidas el botón lateral de encendido."
-                )
 
                 Spacer(modifier = Modifier.height(8.dp))
 

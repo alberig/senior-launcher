@@ -3,6 +3,8 @@ package com.seniorlauncher.data.local
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import com.seniorlauncher.data.model.ContactValidator
 import com.seniorlauncher.data.model.SeniorContact
@@ -41,7 +43,8 @@ class ContactRepository(
         rawPhone: String,
         isSosRecipient: Boolean,
         photoUri: Uri? = null,
-        existingPhotoPath: String? = null
+        existingPhotoPath: String? = null,
+        rotationDegrees: Int = 0
     ): Result<SeniorContact> {
         val error = ContactValidator.validate(name, rawPhone)
         if (error != null) {
@@ -58,7 +61,9 @@ class ContactRepository(
 
         val contactId = id ?: UUID.randomUUID().toString()
         val savedPhotoPath = if (photoUri != null) {
-            saveResizedPhoto(contactId, photoUri) ?: existingPhotoPath
+            saveResizedPhoto(contactId, photoUri, rotationDegrees) ?: existingPhotoPath
+        } else if (existingPhotoPath != null && rotationDegrees != 0) {
+            rotateExistingPhoto(existingPhotoPath, rotationDegrees)
         } else {
             existingPhotoPath
         }
@@ -95,6 +100,43 @@ class ContactRepository(
     }
 
     /**
+     * Mueve un contacto favorito una posición arriba o abajo.
+     */
+    suspend fun moveContact(contactId: String, moveUp: Boolean) {
+        val current = dataStore.contactsFlow.first().toMutableList()
+        val index = current.indexOfFirst { it.id == contactId }
+        if (index < 0) return
+        val targetIndex = if (moveUp) index - 1 else index + 1
+        if (targetIndex in current.indices) {
+            java.util.Collections.swap(current, index, targetIndex)
+            dataStore.saveContacts(current)
+        }
+    }
+
+    /**
+     * Mueve un contacto secundario una posición arriba o abajo.
+     */
+    suspend fun moveOtherContact(contactId: String, moveUp: Boolean) {
+        val current = dataStore.otherContactsFlow.first().toMutableList()
+        val index = current.indexOfFirst { it.id == contactId }
+        if (index < 0) return
+        val targetIndex = if (moveUp) index - 1 else index + 1
+        if (targetIndex in current.indices) {
+            java.util.Collections.swap(current, index, targetIndex)
+            dataStore.saveOtherContacts(current)
+        }
+    }
+
+    /**
+     * Ordena los contactos secundarios alfabéticamente por nombre.
+     */
+    suspend fun sortOtherContactsAlphabetically() {
+        val current = dataStore.otherContactsFlow.first()
+        val sorted = current.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("es", "ES"))) { it.name.trim() })
+        dataStore.saveOtherContacts(sorted)
+    }
+
+    /**
      * Añade o actualiza un contacto secundario (otros contactos) validando sus datos.
      */
     suspend fun upsertOtherContact(
@@ -102,7 +144,8 @@ class ContactRepository(
         name: String,
         rawPhone: String,
         photoUri: Uri? = null,
-        existingPhotoPath: String? = null
+        existingPhotoPath: String? = null,
+        rotationDegrees: Int = 0
     ): Result<SeniorContact> {
         val error = ContactValidator.validate(name, rawPhone)
         if (error != null) {
@@ -119,7 +162,9 @@ class ContactRepository(
 
         val contactId = id ?: UUID.randomUUID().toString()
         val savedPhotoPath = if (photoUri != null) {
-            saveResizedPhoto(contactId, photoUri) ?: existingPhotoPath
+            saveResizedPhoto(contactId, photoUri, rotationDegrees) ?: existingPhotoPath
+        } else if (existingPhotoPath != null && rotationDegrees != 0) {
+            rotateExistingPhoto(existingPhotoPath, rotationDegrees)
         } else {
             existingPhotoPath
         }
@@ -156,31 +201,91 @@ class ContactRepository(
     }
 
     /**
-     * Copia y comprime una imagen desde [uri] al directorio interno de fotos de contactos.
+     * Copia, corrige la orientación EXIF, aplica rotación manual adicional y comprime
+     * una imagen desde [uri] al directorio interno de fotos de contactos.
      */
-    private suspend fun saveResizedPhoto(contactId: String, uri: Uri): String? =
+    private suspend fun saveResizedPhoto(contactId: String, uri: Uri, extraRotation: Int = 0): String? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val photosDir = File(context.filesDir, "contact_photos").apply { mkdirs() }
                 val destFile = File(photosDir, "$contactId.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    val original = BitmapFactory.decodeStream(input) ?: return@withContext null
-                    val maxDim = 512
-                    val scale = minOf(
-                        maxDim.toFloat() / original.width,
-                        maxDim.toFloat() / original.height,
-                        1f
-                    )
-                    val targetWidth = (original.width * scale).toInt().coerceAtLeast(1)
-                    val targetHeight = (original.height * scale).toInt().coerceAtLeast(1)
-                    val scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true)
-                    FileOutputStream(destFile).use { out ->
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
-                    }
-                    if (scaled !== original) original.recycle()
-                    scaled.recycle()
+
+                // 1. Detectar orientación EXIF original
+                val exifOrientation = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        ExifInterface(stream).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
+                    } ?: ExifInterface.ORIENTATION_NORMAL
+                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+                val exifRotation = when (exifOrientation) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                    else -> 0
                 }
+
+                val totalRotation = (exifRotation + extraRotation) % 360
+
+                // 2. Decodificar bitmap original
+                val original = context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input)
+                } ?: return@withContext null
+
+                // 3. Redimensionar
+                val maxDim = 512
+                val scale = minOf(
+                    maxDim.toFloat() / original.width,
+                    maxDim.toFloat() / original.height,
+                    1f
+                )
+                val targetWidth = (original.width * scale).toInt().coerceAtLeast(1)
+                val targetHeight = (original.height * scale).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true)
+
+                // 4. Aplicar rotación si es distinta de 0
+                val finalBitmap = if (totalRotation != 0) {
+                    val matrix = Matrix().apply { postRotate(totalRotation.toFloat()) }
+                    Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, matrix, true)
+                } else {
+                    scaled
+                }
+
+                // 5. Guardar en JPEG
+                FileOutputStream(destFile).use { out ->
+                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                }
+
+                if (scaled !== original) original.recycle()
+                if (finalBitmap !== scaled) scaled.recycle()
+                finalBitmap.recycle()
+
                 if (destFile.exists()) destFile.absolutePath else null
+            }.getOrNull()
+        }
+
+    /**
+     * Rota una foto existente [degrees] grados adicionales.
+     */
+    private suspend fun rotateExistingPhoto(photoPath: String, degrees: Int): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(photoPath)
+                if (!file.exists()) return@withContext null
+
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return@withContext null
+                val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
+                val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+
+                FileOutputStream(file).use { out ->
+                    rotated.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                }
+
+                if (rotated !== bitmap) bitmap.recycle()
+                rotated.recycle()
+                file.absolutePath
             }.getOrNull()
         }
 }

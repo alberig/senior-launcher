@@ -130,6 +130,12 @@ class SeniorInCallService : InCallService() {
         if (state == Call.STATE_RINGING) {
             val rawNumber = call.details?.handle?.schemeSpecificPart.orEmpty()
             serviceScope.launch {
+                SeniorAnalyticsManager.logEvent(
+                    this@SeniorInCallService,
+                    "CALL_INCOMING",
+                    rawNumber.ifEmpty { "Llamada entrante" },
+                    mapOf("number" to rawNumber)
+                )
                 val app = application as? SeniorLauncherApp
                 val favorites = app?.contactRepository?.contactsFlow?.first() ?: emptyList()
                 CallRingerManager.startRinging(

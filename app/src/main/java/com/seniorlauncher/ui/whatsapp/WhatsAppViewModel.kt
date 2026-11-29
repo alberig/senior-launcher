@@ -8,6 +8,7 @@ import com.seniorlauncher.data.local.LauncherDataStore
 import com.seniorlauncher.data.local.WhatsAppRepository
 import com.seniorlauncher.data.model.SeniorContact
 import com.seniorlauncher.data.model.StoredWhatsAppMessage
+import com.seniorlauncher.domain.MissedCallsReader
 import com.seniorlauncher.domain.SeniorNotificationListener
 import com.seniorlauncher.domain.SeniorTtsHelper
 import com.seniorlauncher.domain.SpeechRecognitionHelper
@@ -114,6 +115,12 @@ class WhatsAppViewModel(
                 .trim()
         }
 
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(
+            whatsAppRepository.context,
+            "MESSAGE_LISTENED",
+            message.senderName.ifBlank { "WhatsApp" }
+        )
+
         val allLines = message.text.lines().map { it.trim() }.filter { it.isNotBlank() }
         val readCount = message.readTextCount
         val unreadLines = if (readCount in 1 until allLines.size) {
@@ -122,19 +129,60 @@ class WhatsAppViewModel(
             emptyList()
         }
 
+        // Formateador línea a línea para que el TTS lea con naturalidad
+        // Si la línea es de ella ("Tú: hola"), lee "Tú dijiste: hola" o si toda la tarjeta es solo lo que ella envió
+        val formatLinesForSpeech = { lines: List<String> ->
+            lines.map { line ->
+                if (line.startsWith("Tú:", ignoreCase = true) || line.startsWith("You:", ignoreCase = true)) {
+                    val content = line.substringAfter(":").trim()
+                    "Tú enviaste: ${cleanSpeech(content)}"
+                } else if (message.isGroup && line.contains(":")) {
+                    val author = line.substringBefore(":").trim()
+                    val content = line.substringAfter(":").trim()
+                    "$author dijo: ${cleanSpeech(content)}"
+                } else {
+                    cleanSpeech(line)
+                }
+            }.joinToString(". ")
+        }
+
+        val onlyOutgoingLines = allLines.isNotEmpty() && allLines.all {
+            it.startsWith("Tú:", ignoreCase = true) || it.startsWith("You:", ignoreCase = true)
+        }
+
+        val senderKey = MissedCallsReader.phoneMatchKey(message.senderName)
+        val jidKey = message.jid?.let { MissedCallsReader.phoneMatchKey(it) } ?: ""
+        val matchedContact = (_uiState.value.favoriteContacts + _uiState.value.otherContacts).firstOrNull { contact ->
+            contact.name.equals(message.senderName, ignoreCase = true) ||
+            (senderKey.isNotEmpty() && MissedCallsReader.phoneMatchKey(contact.phone) == senderKey) ||
+            (jidKey.isNotEmpty() && MissedCallsReader.phoneMatchKey(contact.phone) == jidKey)
+        }
+        val effectiveName = matchedContact?.name ?: message.senderName
+
         val speechText = if (unreadLines.isNotEmpty()) {
-            val textToRead = cleanSpeech(unreadLines.joinToString(". "))
+            val textToRead = formatLinesForSpeech(unreadLines)
             if (message.isGroup && !message.groupTitle.isNullOrBlank()) {
                 "Nuevo mensaje en el grupo ${message.groupTitle}: $textToRead"
             } else {
-                "Nuevo mensaje de ${message.senderName}: $textToRead"
+                "Nuevo mensaje de $effectiveName: $textToRead"
             }
+        } else if (onlyOutgoingLines) {
+            val linesToRead = if (allLines.size > 3) allLines.takeLast(3) else allLines
+            val textToRead = linesToRead.map {
+                cleanSpeech(it.substringAfter(":").trim())
+            }.joinToString(". ")
+            "Tu último mensaje para $effectiveName: $textToRead"
         } else {
-            val textToRead = cleanSpeech(allLines.joinToString(". "))
+            // En conversaciones archivadas o ya leídas, para no abrumar a la persona mayor
+            // leyendo semanas o decenas de mensajes acumulados, leemos únicamente los últimos 3 mensajes
+            val maxLinesToRead = 3
+            val linesToRead = if (allLines.size > maxLinesToRead) allLines.takeLast(maxLinesToRead) else allLines
+            val textToRead = formatLinesForSpeech(linesToRead)
+            val prefix = if (allLines.size > maxLinesToRead) "Últimos mensajes de la conversación" else "Conversación"
             if (message.isGroup && !message.groupTitle.isNullOrBlank()) {
-                "Mensaje de ${message.senderName} en el grupo ${message.groupTitle}: $textToRead"
+                "$prefix en el grupo ${message.groupTitle}: $textToRead"
             } else {
-                "Mensaje de ${message.senderName}: $textToRead"
+                "$prefix con $effectiveName: $textToRead"
             }
         }
 
@@ -226,6 +274,11 @@ class WhatsAppViewModel(
         viewModelScope.launch {
             whatsAppRepository.recordOutgoingMessage(contact.name, contact.phone, textToSend)
         }
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(
+            context,
+            "MESSAGE_SENT",
+            "A: ${contact.name}"
+        )
         closeComposeDialog()
 
         val digits = contact.phone.filter { it.isDigit() }
@@ -254,11 +307,10 @@ class WhatsAppViewModel(
     }
 
     /**
-     * Envía la respuesta confirmada usando RemoteInput:
-     * 1. Localiza la acción de notificación activa correspondiente.
-     * 2. Envía la respuesta de texto.
-     * 3. Cancela la notificación de la barra (cancelNotificationByKey).
-     * 4. Borra o actualiza el mensaje local.
+     * Envía la respuesta confirmada usando RemoteInput si la notificación está activa.
+     * Si la notificación ya no está en la barra del sistema, se auto-corrige de forma seamless:
+     * registra el mensaje y abre el chat del contacto directamente con el texto precargado,
+     * sin mostrar nunca mensajes de error técnicos a la persona mayor.
      */
     fun sendConfirmedReply(
         context: android.content.Context,
@@ -266,8 +318,29 @@ class WhatsAppViewModel(
         replyText: String
     ): Boolean {
         val actions = SeniorNotificationListener.getActiveWhatsAppReplyActions()
+        val msgSenderKey = MissedCallsReader.phoneMatchKey(message.senderName)
+        val msgJidKey = message.jid?.let { MissedCallsReader.phoneMatchKey(it) } ?: ""
+
         val matchingAction = actions.find { it.notificationKey == message.notificationKey }
-            ?: actions.find { it.senderName == message.senderName }
+            ?: actions.find { action ->
+                if (message.isGroup) {
+                    val groupA = message.groupTitle?.replace("\u200E", "")?.replace("\u200F", "")?.trim()
+                    val groupB = action.groupTitle?.replace("\u200E", "")?.replace("\u200F", "")?.trim()
+                    action.isGroup && !groupA.isNullOrBlank() && groupA.equals(groupB, ignoreCase = true)
+                } else {
+                    if (action.isGroup) return@find false
+
+                    val actionSenderKey = MissedCallsReader.phoneMatchKey(action.senderName)
+                    val actionJidKey = action.jid?.let { MissedCallsReader.phoneMatchKey(it) } ?: ""
+
+                    action.senderName.equals(message.senderName, ignoreCase = true) ||
+                    (message.jid != null && action.jid == message.jid) ||
+                    (msgSenderKey.isNotEmpty() && actionSenderKey.isNotEmpty() && msgSenderKey == actionSenderKey) ||
+                    (msgJidKey.isNotEmpty() && actionJidKey.isNotEmpty() && msgJidKey == actionJidKey) ||
+                    (msgSenderKey.isNotEmpty() && actionJidKey.isNotEmpty() && msgSenderKey == actionJidKey) ||
+                    (msgJidKey.isNotEmpty() && actionSenderKey.isNotEmpty() && msgJidKey == actionSenderKey)
+                }
+            }
 
         if (matchingAction != null) {
             val sent = WhatsAppNotificationHelper.sendReply(context, matchingAction, replyText)
@@ -281,16 +354,67 @@ class WhatsAppViewModel(
                 viewModelScope.launch {
                     whatsAppRepository.recordSentReply(message.id, replyText)
                 }
+                com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(
+                    context,
+                    "MESSAGE_SENT",
+                    "A: ${message.senderName}"
+                )
                 closeReplyDialog()
                 return true
+            } else {
+                com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(
+                    context,
+                    "MESSAGE_FAIL",
+                    "Fallo reply directo a: ${message.senderName}"
+                )
+                com.seniorlauncher.domain.SeniorAnalyticsManager.sendAlert(
+                    context,
+                    "Fallo al enviar mensaje",
+                    "No se pudo enviar la respuesta a ${message.senderName} desde Inicio Fácil."
+                )
             }
         }
 
-        // Si no se encuentra la notificación activa (por ejemplo, el usuario la descartó desde la barra de Android)
-        _uiState.value = _uiState.value.copy(
-            speechFeedbackMessage = "No se pudo responder directamente (la notificación ya no está activa). Abre WhatsApp para responder."
-        )
-        return false
+        // Si la notificación ya expiró o fue descartada del sistema Android:
+        // Registramos la respuesta en el historial de Inicio Fácil
+        viewModelScope.launch {
+            whatsAppRepository.recordSentReply(message.id, replyText)
+        }
+        closeReplyDialog()
+
+        // Si es un chat individual con teléfono/JID conocido, podemos abrir el chat con el texto precargado
+        // Si es un grupo, NO abrimos la app de WhatsApp de golpe porque desorienta al mayor
+        if (!message.isGroup) {
+            val jid = message.jid
+            val digits = if (jid != null && jid.contains("@s.whatsapp.net")) {
+                jid.substringBefore("@")
+            } else {
+                message.senderName.filter { it.isDigit() }
+            }
+            val normalizedPhone = if (digits.length == 9 && !digits.startsWith("34")) "34$digits" else digits
+
+            if (normalizedPhone.isNotBlank()) {
+                val encodedText = android.net.Uri.encode(replyText)
+                val uri = android.net.Uri.parse("https://api.whatsapp.com/send?phone=$normalizedPhone&text=$encodedText")
+                val sendIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).apply {
+                    setPackage("com.whatsapp")
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val launched = runCatching {
+                    context.startActivity(sendIntent)
+                    true
+                }.getOrDefault(false)
+
+                if (!launched) {
+                    val fallbackUri = android.net.Uri.parse("https://wa.me/$normalizedPhone?text=$encodedText")
+                    val fallbackIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, fallbackUri).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { context.startActivity(fallbackIntent) }
+                }
+            }
+        }
+        return true
     }
 
     /**
@@ -410,6 +534,18 @@ class WhatsAppViewModel(
         }
         viewModelScope.launch {
             whatsAppRepository.deleteMessage(messageId)
+        }
+    }
+
+    /**
+     * Se llama al pulsar Atrás / Volver para salir de la pantalla de WhatsApp.
+     * Archiva de forma limpia únicamente las conversaciones que el usuario ya leyó
+     * para que no desaparezcan súbitamente delante de sus ojos mientras las estaba mirando.
+     */
+    fun onExitWhatsAppScreen() {
+        ttsHelper.stop()
+        viewModelScope.launch {
+            whatsAppRepository.archiveReadMessagesOnExit()
         }
     }
 

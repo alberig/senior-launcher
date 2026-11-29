@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
  */
 data class PickedContactData(
     val name: String,
-    val phone: String
+    val phone: String,
+    val photoUri: Uri? = null
 )
 
 /**
@@ -83,15 +84,19 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
                 runCatching {
                     val projection = arrayOf(
                         ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                        ContactsContract.CommonDataKinds.Phone.NUMBER
+                        ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        ContactsContract.CommonDataKinds.Phone.PHOTO_URI
                     )
                     app.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
                         if (cursor.moveToFirst()) {
                             val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
                             val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                            val photoIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.PHOTO_URI)
                             val name = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty() else ""
                             val phone = if (numIdx >= 0) cursor.getString(numIdx).orEmpty() else ""
-                            PickedContactData(name = name, phone = phone)
+                            val photoUriStr = if (photoIdx >= 0) cursor.getString(photoIdx) else null
+                            val photoUri = photoUriStr?.let { Uri.parse(it) }
+                            PickedContactData(name = name, phone = phone, photoUri = photoUri)
                         } else null
                     }
                 }.getOrNull()
@@ -111,6 +116,7 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
         isSosRecipient: Boolean,
         photoUri: Uri? = null,
         existingPhotoPath: String? = null,
+        rotationDegrees: Int = 0,
         onSuccess: () -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -120,7 +126,8 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
                 rawPhone = phone,
                 isSosRecipient = isSosRecipient,
                 photoUri = photoUri,
-                existingPhotoPath = existingPhotoPath
+                existingPhotoPath = existingPhotoPath,
+                rotationDegrees = rotationDegrees
             )
             result.onSuccess {
                 _statusMessage.value = "Contacto guardado."
@@ -138,12 +145,32 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun moveContact(contactId: String, moveUp: Boolean) {
+        viewModelScope.launch {
+            app.contactRepository.moveContact(contactId, moveUp)
+        }
+    }
+
+    fun moveOtherContact(contactId: String, moveUp: Boolean) {
+        viewModelScope.launch {
+            app.contactRepository.moveOtherContact(contactId, moveUp)
+        }
+    }
+
+    fun sortOtherContactsAlphabetically() {
+        viewModelScope.launch {
+            app.contactRepository.sortOtherContactsAlphabetically()
+            _statusMessage.value = "Contactos ordenados alfabéticamente (A-Z)."
+        }
+    }
+
     fun saveOtherContact(
         id: String? = null,
         name: String,
         phone: String,
         photoUri: Uri? = null,
         existingPhotoPath: String? = null,
+        rotationDegrees: Int = 0,
         onSuccess: () -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -152,7 +179,8 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
                 name = name,
                 rawPhone = phone,
                 photoUri = photoUri,
-                existingPhotoPath = existingPhotoPath
+                existingPhotoPath = existingPhotoPath,
+                rotationDegrees = rotationDegrees
             )
             result.onSuccess {
                 _statusMessage.value = "Contacto guardado en otros contactos."

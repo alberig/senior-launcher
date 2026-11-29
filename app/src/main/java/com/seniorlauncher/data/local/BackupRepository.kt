@@ -2,9 +2,11 @@ package com.seniorlauncher.data.local
 
 import android.content.Context
 import android.net.Uri
+import android.util.Base64
 import androidx.core.content.FileProvider
 import com.seniorlauncher.data.model.HomeActionId
 import com.seniorlauncher.data.model.LauncherBackupData
+import com.seniorlauncher.data.model.SeniorContact
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -40,6 +42,22 @@ class BackupRepository(
         val alarms = dataStore.savedAlarmsFlow.first()
         val (pinHash, pinSalt) = dataStore.getPinSecurityData()
 
+        // Recoger fotos de contactos existentes y codificarlas a Base64 para portabilidad completa
+        val photosBase64 = mutableMapOf<String, String>()
+        val allContacts = favorites + others
+        allContacts.forEach { contact ->
+            contact.photoPath?.let { path ->
+                val file = File(path)
+                if (file.exists() && file.isFile) {
+                    runCatching {
+                        val bytes = file.readBytes()
+                        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                        photosBase64[contact.id] = b64
+                    }
+                }
+            }
+        }
+
         return LauncherBackupData(
             version = 1,
             createdAt = System.currentTimeMillis(),
@@ -56,7 +74,8 @@ class BackupRepository(
             favoriteContacts = favorites,
             otherContacts = others,
             whatsAppMessages = emptyList(), // Por privacidad, se excluyen los mensajes de la copia de seguridad JSON
-            savedAlarms = alarms
+            savedAlarms = alarms,
+            contactPhotosBase64 = photosBase64
         )
     }
 
@@ -143,9 +162,38 @@ class BackupRepository(
                 dataStore.restorePinSecurityData(backup.pinHash, backup.pinSalt)
             }
 
-            // 2. Restaurar contactos
-            dataStore.saveContacts(backup.favoriteContacts)
-            dataStore.saveOtherContacts(backup.otherContacts)
+            // 2. Restaurar fotos en disco y reasignar rutas locales en los contactos
+            val photosDir = File(context.filesDir, "contact_photos").apply { mkdirs() }
+            val restoredFavorites = backup.favoriteContacts.map { contact ->
+                val base64 = backup.contactPhotosBase64[contact.id]
+                if (base64 != null) {
+                    val destFile = File(photosDir, "${contact.id}.jpg")
+                    runCatching {
+                        val bytes = Base64.decode(base64, Base64.DEFAULT)
+                        destFile.writeBytes(bytes)
+                        contact.copy(photoPath = destFile.absolutePath)
+                    }.getOrDefault(contact)
+                } else {
+                    contact
+                }
+            }
+
+            val restoredOthers = backup.otherContacts.map { contact ->
+                val base64 = backup.contactPhotosBase64[contact.id]
+                if (base64 != null) {
+                    val destFile = File(photosDir, "${contact.id}.jpg")
+                    runCatching {
+                        val bytes = Base64.decode(base64, Base64.DEFAULT)
+                        destFile.writeBytes(bytes)
+                        contact.copy(photoPath = destFile.absolutePath)
+                    }.getOrDefault(contact)
+                } else {
+                    contact
+                }
+            }
+
+            dataStore.saveContacts(restoredFavorites)
+            dataStore.saveOtherContacts(restoredOthers)
 
             // 3. Restaurar mensajes de WhatsApp
             whatsAppRepository.restoreMessages(backup.whatsAppMessages)

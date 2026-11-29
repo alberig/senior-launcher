@@ -1,10 +1,13 @@
 package com.seniorlauncher.domain
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.CallLog
+import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 
 /**
@@ -96,50 +99,120 @@ object CallManager {
     }
 
     /**
-     * Intenta iniciar una videollamada de WhatsApp con el contacto.
-     * Si el intent directo de videollamada falla, aplica fallback al chat wa.me
-     * y devuelve un mensaje claro para informar al usuario.
+     * Registra una videollamada saliente en el historial del teléfono (CallLog.Calls)
+     * para que conste en Llamadas recientes (últimas 5).
      */
-    fun startWhatsAppVideoCall(context: Context, rawPhone: String): String? {
+    private fun recordVideoCallInLog(context: Context, rawPhone: String, contactName: String?) {
+        runCatching {
+            val digits = rawPhone.filter { it.isDigit() || it == '+' }
+            val values = ContentValues().apply {
+                put(CallLog.Calls.NUMBER, digits)
+                put(CallLog.Calls.TYPE, CallLog.Calls.OUTGOING_TYPE)
+                put(CallLog.Calls.DATE, System.currentTimeMillis())
+                put(CallLog.Calls.DURATION, 0)
+                put(CallLog.Calls.FEATURES, CallLog.Calls.FEATURES_VIDEO)
+                if (!contactName.isNullOrBlank()) {
+                    put(CallLog.Calls.CACHED_NAME, contactName)
+                }
+            }
+            context.contentResolver.insert(CallLog.Calls.CONTENT_URI, values)
+        }
+    }
+
+    /**
+     * Intenta iniciar una videollamada de WhatsApp con el contacto.
+     * 1. Consulta en ContactsContract el identificador específico de videollamada de WhatsApp
+     *    (mimetype = vnd.android.cursor.item/vnd.com.whatsapp.video.call).
+     * 2. Si no se localiza la entrada directa o falla el intent, abre directamente el chat
+     *    de WhatsApp con el contacto para que pueda pulsar el botón de videollamada (icono de cámara).
+     * Nota: Nunca se debe invocar 'whatsapp://call?number=...' porque WhatsApp lo rechaza
+     * con el error "Este enlace de llamada no funciona".
+     */
+    fun startWhatsAppVideoCall(context: Context, rawPhone: String, contactName: String? = null): String? {
         val digits = rawPhone.filter { it.isDigit() }
         if (digits.isEmpty()) {
             return "El número de teléfono no es válido para WhatsApp."
         }
 
-        // 1. Intento directo mediante esquema whatsapp://call
-        val whatsappPkg = WHATSAPP_PACKAGES.firstOrNull {
-            context.packageManager.getLaunchIntentForPackage(it) != null
-        }
+        // Registrar la videollamada saliente en el historial de llamadas del sistema
+        recordVideoCallInLog(context, rawPhone, contactName)
 
-        if (whatsappPkg != null) {
-            val videoCallIntent = Intent(Intent.ACTION_VIEW).apply {
-                data = Uri.parse("whatsapp://call?number=$digits&video=true")
-                setPackage(whatsappPkg)
+        val last9Digits = if (digits.length >= 9) digits.takeLast(9) else digits
+        val normalizedWithCountry = if (digits.length == 9) "34$digits" else digits
+
+        // Función auxiliar para abrir de forma garantizada el chat de WhatsApp con el contacto
+        fun openWhatsAppChatDirectly(): String {
+            val chatUri = Uri.parse("https://api.whatsapp.com/send?phone=$normalizedWithCountry")
+            val chatIntent = Intent(Intent.ACTION_VIEW, chatUri).apply {
+                setPackage("com.whatsapp")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val directSuccess = runCatching {
+            val chatLaunched = runCatching {
+                context.startActivity(chatIntent)
+                true
+            }.getOrDefault(false)
+
+            if (!chatLaunched) {
+                val fallbackIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://wa.me/$normalizedWithCountry")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(fallbackIntent) }
+            }
+            return "Se ha abierto el chat de WhatsApp. Pulsa el icono de la cámara arriba para iniciar la videollamada."
+        }
+
+        // 1. Intentar iniciar videollamada directa usando la integración nativa de WhatsApp en ContactsContract
+        val directDataId = runCatching {
+            val projection = arrayOf(ContactsContract.Data._ID, ContactsContract.Data.DATA1)
+            val selection = "${ContactsContract.Data.MIMETYPE} = ?"
+            val selectionArgs = arrayOf("vnd.android.cursor.item/vnd.com.whatsapp.video.call")
+
+            context.contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                projection,
+                selection,
+                selectionArgs,
+                null
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(ContactsContract.Data._ID)
+                val data1Idx = cursor.getColumnIndex(ContactsContract.Data.DATA1)
+
+                var foundId: Long? = null
+                while (cursor.moveToNext()) {
+                    val data1 = if (data1Idx >= 0) cursor.getString(data1Idx).orEmpty() else ""
+                    val jidDigits = data1.substringBefore("@").filter { it.isDigit() }
+                    if (jidDigits.endsWith(last9Digits)) {
+                        foundId = if (idIdx >= 0) cursor.getLong(idIdx) else null
+                        break
+                    }
+                }
+                foundId
+            }
+        }.getOrNull()
+
+        if (directDataId != null && directDataId > 0) {
+            val videoCallIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(
+                    Uri.parse("content://com.android.contacts/data/$directDataId"),
+                    "vnd.android.cursor.item/vnd.com.whatsapp.video.call"
+                )
+                setPackage("com.whatsapp")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val launched = runCatching {
                 context.startActivity(videoCallIntent)
                 true
             }.getOrDefault(false)
 
-            if (directSuccess) {
+            if (launched) {
                 return null
             }
         }
 
-        // 2. Fallback a chat web wa.me si el intent directo de videollamada falla
-        val fallbackIntent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://wa.me/$digits")
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-
-        return try {
-            context.startActivity(fallbackIntent)
-            "No se pudo iniciar la videollamada directa. Se ha abierto el chat de WhatsApp; pulsa el icono de cámara arriba para llamar."
-        } catch (_: Exception) {
-            "No se pudo abrir WhatsApp en este teléfono."
-        }
+        // 2. Si no hay fila de videollamada directa o falla el intent, abrir el chat del contacto directamente
+        return openWhatsAppChatDirectly()
     }
 }

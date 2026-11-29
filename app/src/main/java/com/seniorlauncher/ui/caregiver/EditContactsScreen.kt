@@ -6,6 +6,7 @@ import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,11 +24,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,11 +51,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import java.io.File
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seniorlauncher.data.model.ContactValidator
@@ -148,8 +163,24 @@ fun EditContactsScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
+                        .padding(bottom = if (!isFavoriteTab && currentList.size > 1) 8.dp else 12.dp),
                     minHeight = 68.dp
+                )
+            }
+
+            if (!isFavoriteTab && currentList.size > 1) {
+                SeniorWideButton(
+                    text = "Ordenar de la A a la Z",
+                    icon = Icons.Default.SortByAlpha,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        viewModel.sortOtherContactsAlphabetically()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    minHeight = 56.dp
                 )
             }
 
@@ -168,42 +199,87 @@ fun EditContactsScreen(
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(currentList, key = { it.id }) { contact ->
+                items(currentList.size, key = { currentList[it].id }) { index ->
+                    val contact = currentList[index]
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(2.dp, extraColors.border)
+                        border = BorderStroke(1.dp, extraColors.border.copy(alpha = 0.5f))
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Column(
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        if (isFavoriteTab) {
+                                            viewModel.moveContact(contact.id, moveUp = true)
+                                        } else {
+                                            viewModel.moveOtherContact(contact.id, moveUp = true)
+                                        }
+                                    },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.ArrowUpward,
+                                        contentDescription = "Mover ${contact.name} arriba",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (index > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (isFavoriteTab) {
+                                            viewModel.moveContact(contact.id, moveUp = false)
+                                        } else {
+                                            viewModel.moveOtherContact(contact.id, moveUp = false)
+                                        }
+                                    },
+                                    enabled = index < currentList.size - 1,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.ArrowDownward,
+                                        contentDescription = "Mover ${contact.name} abajo",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (index < currentList.size - 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(6.dp))
+
                             ContactAvatar(
                                 name = contact.name,
                                 photoPath = contact.photoPath,
-                                sizeDp = 56
+                                sizeDp = 48
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = contact.name,
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = contact.phone,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 if (contact.isSosRecipient) {
                                     Text(
-                                        text = "Recibe SMS de emergencia SOS",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        text = "SOS",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = SeniorPalette.EmergencyRed
                                     )
                                 }
@@ -256,6 +332,7 @@ private fun ContactEditorDialog(
     var phone by remember { mutableStateOf(initial?.phone.orEmpty()) }
     var isSos by remember { mutableStateOf(initial?.isSosRecipient ?: false) }
     var pickedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var photoRotation by remember { mutableStateOf(0) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     // Selector de contacto nativo mediante ACTION_PICK (sin requerir permiso READ_CONTACTS)
@@ -266,6 +343,10 @@ private fun ContactEditorDialog(
         viewModel.extractPickedContact(uri) { picked ->
             name = picked.name
             phone = picked.phone
+            if (picked.photoUri != null) {
+                pickedPhotoUri = picked.photoUri
+                photoRotation = 0
+            }
             localError = null
         }
     }
@@ -344,7 +425,7 @@ private fun ContactEditorDialog(
                 )
 
                 SeniorWideButton(
-                    text = if (pickedPhotoUri != null) "Foto seleccionada ✓" else "Elegir foto (opcional)",
+                    text = if (pickedPhotoUri != null) "Cambiar foto elegida ✓" else if (initial?.photoPath != null) "Cambiar foto actual" else "Elegir foto (opcional)",
                     icon = Icons.Default.PhotoLibrary,
                     containerColor = SeniorPalette.PhotosBrown,
                     contentColor = Color.White,
@@ -352,6 +433,56 @@ private fun ContactEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = 64.dp
                 )
+
+                val activePhotoModel: Any? = pickedPhotoUri ?: initial?.photoPath?.let { File(it).takeIf { f -> f.exists() } }
+                if (activePhotoModel != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            modifier = Modifier.size(60.dp),
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(activePhotoModel)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = "Vista previa foto",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .rotate(photoRotation.toFloat()),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+
+                        Button(
+                            onClick = { photoRotation = (photoRotation + 90) % 360 },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SeniorPalette.MessagesBlue,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.RotateRight, contentDescription = "Girar 90°")
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (photoRotation == 0) "Girar foto" else "Girar (+${photoRotation}°)",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
 
                 if (!isOtherContact) {
                     Row(
@@ -408,6 +539,7 @@ private fun ContactEditorDialog(
                                         phone = phone,
                                         photoUri = pickedPhotoUri,
                                         existingPhotoPath = initial?.photoPath,
+                                        rotationDegrees = photoRotation,
                                         onSuccess = onDismiss
                                     )
                                 } else {
@@ -418,6 +550,7 @@ private fun ContactEditorDialog(
                                         isSosRecipient = isSos,
                                         photoUri = pickedPhotoUri,
                                         existingPhotoPath = initial?.photoPath,
+                                        rotationDegrees = photoRotation,
                                         onSuccess = onDismiss
                                     )
                                 }

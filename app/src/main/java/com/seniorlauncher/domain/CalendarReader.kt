@@ -24,6 +24,7 @@ data class UpcomingCalendarEvent(
     val allDay: Boolean,
     val isTomorrow: Boolean,
     val formattedText: String,
+    val timeLabel: String = "",
     val description: String = "",
     val location: String = ""
 )
@@ -195,6 +196,12 @@ object CalendarReader {
                         hour = hour,
                         minute = minute
                     )
+                    val timeLabel = formatEventTimeLabel(
+                        isTomorrow = isTomorrow,
+                        allDay = allDay,
+                        hour = hour,
+                        minute = minute
+                    )
 
                     candidates.add(
                         UpcomingCalendarEvent(
@@ -204,6 +211,7 @@ object CalendarReader {
                             allDay = allDay,
                             isTomorrow = isTomorrow,
                             formattedText = formatted,
+                            timeLabel = timeLabel,
                             description = description,
                             location = location
                         )
@@ -236,15 +244,29 @@ object CalendarReader {
         minute: Int
     ): String {
         val cleanTitle = title.trim().ifEmpty { "Cita" }
+        val timeLabel = formatEventTimeLabel(isTomorrow, allDay, hour, minute)
+        return "$cleanTitle $timeLabel"
+    }
+
+    /**
+     * Formatea solo el momento/hora de la cita para tarjetas donde el título ya se muestra por separado.
+     * Ejemplos: "Hoy a las 18h", "Mañana a las 9h", "Mañana (todo el día)".
+     */
+    fun formatEventTimeLabel(
+        isTomorrow: Boolean,
+        allDay: Boolean,
+        hour: Int,
+        minute: Int
+    ): String {
         val dayWord = if (isTomorrow) "Mañana" else "Hoy"
         if (allDay) {
-            return "$cleanTitle $dayWord (todo el día)"
+            return "$dayWord (todo el día)"
         }
         val timePart = if (minute == 0) {
             "${hour}h"
         } else {
             "%d:%02dh".format(hour, minute)
         }
-        return "$cleanTitle $dayWord a las $timePart"
+        return "$dayWord a las $timePart"
     }
 }

@@ -40,6 +40,9 @@ class AllowedAppsViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun launchApp(packageName: String) {
+        val appItem = _allowedApps.value.find { it.packageName == packageName }
+        val label = appItem?.label ?: packageName
+        com.seniorlauncher.domain.SeniorAnalyticsManager.logEvent(app, "APP_OPEN", label)
         val opened = app.appPackageManager.launchApp(packageName)
         if (!opened) {
             _errorMessage.value = "No se pudo abrir esta aplicación."

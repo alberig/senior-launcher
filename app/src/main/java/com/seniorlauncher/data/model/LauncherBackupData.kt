@@ -22,5 +22,6 @@ data class LauncherBackupData(
     val favoriteContacts: List<SeniorContact> = emptyList(),
     val otherContacts: List<SeniorContact> = emptyList(),
     val whatsAppMessages: List<StoredWhatsAppMessage> = emptyList(),
-    val savedAlarms: List<SeniorAlarm> = emptyList()
+    val savedAlarms: List<SeniorAlarm> = emptyList(),
+    val contactPhotosBase64: Map<String, String> = emptyMap()
 )

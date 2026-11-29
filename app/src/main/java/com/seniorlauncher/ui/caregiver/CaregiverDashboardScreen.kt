@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,7 +33,13 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Send
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material3.Card
@@ -49,13 +56,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -64,10 +76,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.seniorlauncher.domain.DefaultLauncherHelper
 import com.seniorlauncher.domain.SeniorInCallService
 import com.seniorlauncher.domain.SeniorNotificationListener
+import com.seniorlauncher.domain.SeniorUpdateManager
 import com.seniorlauncher.ui.components.SeniorWideButton
 import com.seniorlauncher.ui.components.TopBackBar
 import com.seniorlauncher.ui.theme.LocalSeniorColors
 import com.seniorlauncher.ui.theme.SeniorPalette
+import com.seniorlauncher.util.vibrateSoftly
 
 /**
  * Panel principal del Modo Cuidador.
@@ -81,6 +95,7 @@ fun CaregiverDashboardScreen(
     onSelectApps: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPermissions: () -> Unit,
+    onOpenSystemNotifications: () -> Unit,
     onRestartOnboarding: () -> Unit
 ) {
     val context = LocalContext.current
@@ -168,7 +183,7 @@ fun CaregiverDashboardScreen(
                     contentColor = Color.White,
                     onClick = onOpenPermissions,
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 76.dp
+                    minHeight = 56.dp
                 )
 
                 SeniorWideButton(
@@ -178,7 +193,7 @@ fun CaregiverDashboardScreen(
                     contentColor = Color.White,
                     onClick = onEditContacts,
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 76.dp
+                    minHeight = 56.dp
                 )
 
                 SeniorWideButton(
@@ -188,7 +203,7 @@ fun CaregiverDashboardScreen(
                     contentColor = Color.White,
                     onClick = onSelectApps,
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 76.dp
+                    minHeight = 56.dp
                 )
 
                 SeniorWideButton(
@@ -198,8 +213,75 @@ fun CaregiverDashboardScreen(
                     contentColor = Color.White,
                     onClick = onOpenSettings,
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 76.dp
+                    minHeight = 56.dp
                 )
+
+                val systemNotifs by SeniorNotificationListener.systemNotifications.collectAsState()
+                SeniorWideButton(
+                    text = if (systemNotifs.isNotEmpty()) {
+                        "Avisos y Salud del Sistema (${systemNotifs.size} pendientes)"
+                    } else {
+                        "Avisos y Salud del Sistema (Espacio y SMS)"
+                    },
+                    icon = Icons.Default.Warning,
+                    containerColor = if (systemNotifs.isNotEmpty()) Color(0xFFD32F2F) else SeniorPalette.CameraPurple,
+                    contentColor = Color.White,
+                    onClick = onOpenSystemNotifications,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 56.dp
+                )
+
+                // Acceso rápido a Ajustes, Actualizaciones de Sistema y Actualizar Apps
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CaregiverQuickButton(
+                        text = "Ajustes",
+                        icon = Icons.Default.Settings,
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                })
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    CaregiverQuickButton(
+                        text = "Sistema",
+                        icon = Icons.Default.SystemUpdate,
+                        onClick = {
+                            val updateIntent = Intent("android.settings.SYSTEM_UPDATE_SETTINGS").apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            val fallbackIntent = Intent(android.provider.Settings.ACTION_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { context.startActivity(updateIntent) }
+                                .onFailure { runCatching { context.startActivity(fallbackIntent) } }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    CaregiverQuickButton(
+                        text = "Apps",
+                        icon = Icons.Default.Apps,
+                        onClick = {
+                            val playIntent = Intent("com.google.android.finsky.VIEW_MY_DOWNLOADS").apply {
+                                setPackage("com.android.vending")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            val fallbackIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps")).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { context.startActivity(playIntent) }
+                                .onFailure { runCatching { context.startActivity(fallbackIntent) } }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
                 val notifEnabled = SeniorNotificationListener.isNotificationAccessEnabled(context)
                 SeniorWideButton(
@@ -209,7 +291,7 @@ fun CaregiverDashboardScreen(
                     contentColor = Color.White,
                     onClick = { SeniorNotificationListener.openNotificationAccessSettings(context) },
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 76.dp
+                    minHeight = 56.dp
                 )
 
                 val isDefaultDialer = SeniorInCallService.isDefaultDialer(context)
@@ -223,7 +305,24 @@ fun CaregiverDashboardScreen(
                         defaultLauncherLauncher.launch(intent)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 76.dp
+                    minHeight = 56.dp
+                )
+
+                SeniorWideButton(
+                    text = "Enviar informe a Telegram ahora",
+                    icon = Icons.Default.Send,
+                    containerColor = Color(0xFF0088CC),
+                    contentColor = Color.White,
+                    onClick = {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            com.seniorlauncher.domain.SeniorAnalyticsManager.generateAndSendDailySummary(context)
+                            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                android.widget.Toast.makeText(context, "Informe enviado a Telegram", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 56.dp
                 )
 
                 Text(
@@ -244,7 +343,7 @@ fun CaregiverDashboardScreen(
                         defaultLauncherLauncher.launch(intent)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 76.dp
+                    minHeight = 56.dp
                 )
 
                 // Copia de seguridad y Restauración
@@ -302,14 +401,85 @@ fun CaregiverDashboardScreen(
                     minHeight = 72.dp
                 )
 
+                // Actualizaciones OTA remotas
+                Text(
+                    text = "Actualizaciones Remotas (OTA)",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = extraColors.accentText,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+
+                val coroutineScope = rememberCoroutineScope()
+                var isCheckingUpdate by remember { mutableStateOf(false) }
+
                 SeniorWideButton(
-                    text = "Salir / Cambiar de Launcher",
-                    icon = Icons.AutoMirrored.Filled.ExitToApp,
-                    containerColor = SeniorPalette.TorchOffSlate,
+                    text = if (isCheckingUpdate) "Buscando en GitHub..." else "Buscar actualización en GitHub",
+                    icon = Icons.Default.SystemUpdate,
+                    containerColor = SeniorPalette.MessagesBlue,
                     contentColor = Color.White,
-                    onClick = { DefaultLauncherHelper.openHomeSettings(context) },
+                    onClick = {
+                        if (isCheckingUpdate) return@SeniorWideButton
+                        isCheckingUpdate = true
+                        coroutineScope.launch {
+                            val res = SeniorUpdateManager.checkForUpdate(context)
+                            isCheckingUpdate = false
+                            when (res) {
+                                is SeniorUpdateManager.CheckResult.UpdateAvailable -> {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Nueva versión encontrada (${res.info.tagName}). Descargando...",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                    val apk = SeniorUpdateManager.downloadApk(context, res.info.downloadUrl)
+                                    if (apk != null) {
+                                        SeniorUpdateManager.installApk(context, apk)
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Error al descargar el APK", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                is SeniorUpdateManager.CheckResult.UpToDate -> {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Ya tienes la última versión instalada (${SeniorUpdateManager.getAppVersionName(context)})",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                is SeniorUpdateManager.CheckResult.Error -> {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Error al comprobar actualización: ${res.message}",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = 72.dp
+                )
+
+                SeniorWideButton(
+                    text = "Restaurar launcher de Samsung por defecto",
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
+                    containerColor = SeniorPalette.EmergencyRed,
+                    contentColor = Color.White,
+                    onClick = {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Toca 'Inicio de One UI' para volver al launcher de Samsung",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        DefaultLauncherHelper.openHomeSettings(context)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 72.dp
+                )
+
+                Text(
+                    text = "Nota: Al pulsar el botón rojo se abrirá la lista del sistema. Solo debes tocar 'Inicio de One UI' (1 clic) para dejar el teléfono exactamente como venía de fábrica.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                 )
 
                 SeniorWideButton(
@@ -410,16 +580,25 @@ private fun PhoneHealthCard(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
             )
 
+            // Fila 1: 3 chips con distribución equilibrada
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HealthStatusPill(label = "Llamadas", isOk = callsOk)
-                HealthStatusPill(label = "Avisos", isOk = notifOk)
-                HealthStatusPill(label = "GPS", isOk = locOk)
-                HealthStatusPill(label = "Launcher", isOk = launcherOk)
-                HealthStatusPill(label = "Batería", isOk = batteryOk)
+                HealthStatusPill(label = "Llamadas", isOk = callsOk, modifier = Modifier.weight(1f))
+                HealthStatusPill(label = "Avisos", isOk = notifOk, modifier = Modifier.weight(1f))
+                HealthStatusPill(label = "GPS", isOk = locOk, modifier = Modifier.weight(1f))
+            }
+
+            // Fila 2: 2 chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HealthStatusPill(label = "Launcher", isOk = launcherOk, modifier = Modifier.weight(1f))
+                HealthStatusPill(label = "Batería protegida", isOk = batteryOk, modifier = Modifier.weight(1.3f))
             }
         }
     }
@@ -428,28 +607,83 @@ private fun PhoneHealthCard(
 @Composable
 private fun HealthStatusPill(
     label: String,
-    isOk: Boolean
+    isOk: Boolean,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = if (isOk) SeniorPalette.CallGreen.copy(alpha = 0.15f) else SeniorPalette.EmergencyRed.copy(alpha = 0.15f),
-        border = BorderStroke(1.5.dp, if (isOk) SeniorPalette.CallGreen else SeniorPalette.EmergencyRed)
+        border = BorderStroke(1.5.dp, if (isOk) SeniorPalette.CallGreen else SeniorPalette.EmergencyRed),
+        modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.Center
         ) {
             Surface(
                 shape = CircleShape,
                 color = if (isOk) SeniorPalette.CallGreen else SeniorPalette.EmergencyRed,
-                modifier = Modifier.size(8.dp)
+                modifier = Modifier.size(9.dp)
             ) {}
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * Botón compacto con icono superior y texto centrado en una sola línea,
+ * diseñado específicamente para barras de 3 accesos rápidos sin saltos de línea antiestéticos.
+ */
+@Composable
+private fun CaregiverQuickButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Surface(
+        onClick = {
+            context.vibrateSoftly()
+            onClick()
+        },
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+        modifier = modifier.defaultMinSize(minHeight = 60.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

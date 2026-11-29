@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Permisos necesarios en tiempo de ejecución (sin QUERY_ALL_PACKAGES) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
@@ -12,11 +14,15 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Declaración de características opcionales para compatibilidad con todos los dispositivos -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -49,6 +55,13 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <!-- Ajustes del sistema y actualizaciones -->
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SYSTEM_UPDATE_SETTINGS" />
         </intent>
         <!-- WhatsApp, WhatsApp Business e Instagram -->
         <package android:name="com.whatsapp" />
@@ -143,6 +156,34 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.seniorlauncher.SMS_STATUS_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Receptor para el informe semanal de estado al cuidador -->
+        <receiver
+            android:name=".domain.CaregiverReportReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.seniorlauncher.ACTION_CAREGIVER_WEEKLY_REPORT" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Receptor de analítica y reporte diario para Telegram -->
+        <receiver
+            android:name=".domain.SeniorAnalyticsReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.seniorlauncher.action.DAILY_ANALYTICS_SUMMARY" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Receptor para confirmación de actualización OTA -->
+        <receiver
+            android:name=".domain.SeniorUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.seniorlauncher.action.INSTALL_STATUS" />
             </intent-filter>
         </receiver>
 
