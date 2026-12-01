@@ -205,27 +205,11 @@ fun RecuerdosScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Foto ${safeIndex + 1} de ${memories.size}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = extra.secondaryText
-                    )
-                    OutlinedButton(
-                        onClick = onOpenPhotoFrame,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(2.dp, MiDiaPalette.AmberPrimary),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.PhotoSizeSelectActual, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Marco")
-                    }
-                }
+                Text(
+                    text = "Foto ${safeIndex + 1} de ${memories.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = extra.secondaryText
+                )
 
                 Text(
                     text = item.caption.ifBlank { item.dateLabel },
@@ -308,31 +292,16 @@ fun RecuerdosScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Recuerdos de hoy",
-                    style = MaterialTheme.typography.headlineMedium
-                )
-                Text(
-                    text = "Foto ${safeIndex + 1} de ${memories.size}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = extra.secondaryText
-                )
-            }
-            OutlinedButton(
-                onClick = onOpenPhotoFrame,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(2.dp, MiDiaPalette.AmberPrimary)
-            ) {
-                Icon(Icons.Default.PhotoSizeSelectActual, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Marco")
-            }
+        Column {
+            Text(
+                text = "Recuerdos de hoy",
+                style = MaterialTheme.typography.headlineMedium
+            )
+            Text(
+                text = "Foto ${safeIndex + 1} de ${memories.size}",
+                style = MaterialTheme.typography.titleMedium,
+                color = extra.secondaryText
+            )
         }
 
         if (item.isOnThisDay && item.yearsAgo != null) {

@@ -381,27 +381,6 @@ fun HoyScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text("Ver recuerdos de hoy", style = MaterialTheme.typography.labelLarge)
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onOpenPhotoFrame,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(2.dp, MiDiaPalette.AmberPrimary)
-                    ) {
-                        Icon(
-                            Icons.Default.PhotoSizeSelectActual,
-                            contentDescription = null,
-                            tint = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Modo Marco de Fotos",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText
-                        )
-                    }
                 }
             }
         }
