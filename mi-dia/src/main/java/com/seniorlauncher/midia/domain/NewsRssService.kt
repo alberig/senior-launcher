@@ -17,7 +17,7 @@ import java.net.URL
 object NewsRssService {
 
     private const val TAG = "NewsRssService"
-    private const val FALLBACK_RSS_URL = "https://www.20minutos.es/rss/"
+    private const val FALLBACK_RSS_URL = "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada"
 
     suspend fun fetchHeadlines(
         primaryUrl: String,

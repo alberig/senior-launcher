@@ -157,17 +157,18 @@ fun PhotoFrameScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
                         Text(
                             text = currentTime,
                             color = Color.White,
                             fontSize = 62.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                         Text(
                             text = "${period.fullDateLabel} ${period.emoji}",
                             color = Color(0xFFE2E8F0),
-                            fontSize = 21.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -177,12 +178,16 @@ fun PhotoFrameScreen(
                                 text = "${weather.temperatureC}°",
                                 color = Color(0xFFFDE68A),
                                 fontSize = 44.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
                                 text = weather.cityName,
                                 color = Color(0xFFE2E8F0),
-                                fontSize = 18.sp
+                                fontSize = 18.sp,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

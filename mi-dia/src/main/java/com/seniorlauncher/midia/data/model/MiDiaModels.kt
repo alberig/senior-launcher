@@ -55,7 +55,7 @@ data class MiDiaConfig(
     // Cumpleaños
     val birthdays: List<FamilyBirthday> = emptyList(),
     // Noticias RSS
-    val newsRssUrl: String = "https://api2.rtve.es/rss/temas_noticias.xml",
+    val newsRssUrl: String = "https://www.20minutos.es/rss/",
     val maxHeadlines: Int = 5,
     // Telegram (Notas del día y avisos de favoritos)
     val telegramBotToken: String = "",

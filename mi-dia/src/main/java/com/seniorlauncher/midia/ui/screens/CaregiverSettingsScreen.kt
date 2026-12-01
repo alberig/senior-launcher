@@ -513,13 +513,13 @@ fun CaregiverSettingsScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = { draft = draft.copy(newsRssUrl = "https://api2.rtve.es/rss/temas_noticias.xml") },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("RTVE") }
-                    OutlinedButton(
                         onClick = { draft = draft.copy(newsRssUrl = "https://www.20minutos.es/rss/") },
                         modifier = Modifier.weight(1f)
                     ) { Text("20minutos") }
+                    OutlinedButton(
+                        onClick = { draft = draft.copy(newsRssUrl = "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada") },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("El País") }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
