@@ -706,7 +706,12 @@ private fun WeatherHumanCard(weather: WeatherSummary) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         imageVector = weatherIcon,
                         contentDescription = null,
@@ -729,7 +734,9 @@ private fun WeatherHumanCard(weather: WeatherSummary) {
                 Text(
                     text = "${weather.temperatureC}°",
                     style = MaterialTheme.typography.displaySmall,
-                    color = if (extra.isDark) Color(0xFF7DD3FC) else MiDiaPalette.WeatherSky
+                    color = if (extra.isDark) Color(0xFF7DD3FC) else MiDiaPalette.WeatherSky,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
