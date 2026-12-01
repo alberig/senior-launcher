@@ -87,6 +87,7 @@ fun defaultMedications(): List<MedicationItem> = listOf(
 data class MiDiaConfig(
     val seniorName: String = "Isabel",
     val darkTheme: Boolean = false,
+    val caregiverPin: String = "1234",
     // Immich
     val immichBaseUrl: String = "",
     val immichApiKey: String = "",
@@ -128,19 +129,19 @@ fun defaultRadioStations(): List<RadioStation> = listOf(
         id = "rne1",
         name = "RNE Radio Nacional",
         subtitle = "Noticias, tertulias y compañía",
-        streamUrl = "https://rtvelivestream.akamaized.net/rtvesec/rne/rne_r1_main.m3u8"
+        streamUrl = "https://dispatcher.rndfnk.com/crtve/rne1/main/mp3/high"
     ),
     RadioStation(
         id = "rne_clasica",
         name = "Radio Clásica",
         subtitle = "Música tranquila y clásica",
-        streamUrl = "https://rtvelivestream.akamaized.net/rtvesec/rne/rne_r2_main.m3u8"
+        streamUrl = "https://dispatcher.rndfnk.com/crtve/rnerc/main/mp3/high"
     ),
     RadioStation(
         id = "rne5",
         name = "Radio 5 Todo Noticias",
         subtitle = "Actualidad cada media hora",
-        streamUrl = "https://rtvelivestream.akamaized.net/rtvesec/rne/rne_r5_main.m3u8"
+        streamUrl = "https://dispatcher.rndfnk.com/crtve/rne5/main/mp3/high"
     ),
     RadioStation(
         id = "cope",
@@ -159,6 +160,12 @@ fun defaultRadioStations(): List<RadioStation> = listOf(
         name = "Radiolé",
         subtitle = "Copla, flamenco y música española",
         streamUrl = "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIOLE.mp3"
+    ),
+    RadioStation(
+        id = "dial",
+        name = "Cadena Dial",
+        subtitle = "Música en español de siempre",
+        streamUrl = "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3"
     )
 )
 

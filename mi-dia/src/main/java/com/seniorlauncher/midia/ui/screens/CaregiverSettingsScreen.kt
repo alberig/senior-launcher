@@ -19,11 +19,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.unit.sp
+import com.seniorlauncher.midia.ui.components.MiDiaTopBackBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -95,7 +97,8 @@ fun CaregiverSettingsScreen(
     var bYear by remember { mutableStateOf("") }
     var bPhone by remember { mutableStateOf("") }
 
-    // Nueva pastilla / toma
+    // Nueva o editando pastilla / toma
+    var editingMedId by remember { mutableStateOf<String?>(null) }
     var medName by remember { mutableStateOf("") }
     var medInstructions by remember { mutableStateOf("") }
     var medSlot by remember { mutableStateOf(MedicationTimeSlot.MORNING) }
@@ -106,256 +109,374 @@ fun CaregiverSettingsScreen(
     // Importar JSON
     var importJsonText by remember { mutableStateOf("") }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Volver")
-                }
-                Button(
-                    onClick = {
-                        onSave(draft)
-                        Toast.makeText(context, "Configuración guardada", Toast.LENGTH_SHORT).show()
-                        onBack()
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.MomGreen)
-                ) {
-                    Icon(Icons.Default.Save, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Guardar")
-                }
-            }
-        }
+    Column(modifier = Modifier.fillMaxSize()) {
+        MiDiaTopBackBar(
+            label = "Volver a Mi Día",
+            onBackClick = onBack
+        )
 
-        item {
-            Text("Ajustes del Cuidador", style = MaterialTheme.typography.headlineMedium)
-        }
-
-        // 1. Perfil y apariencia
-        item {
-            SettingsCard("👤 Perfil y Aspecto") {
-                OutlinedTextField(
-                    value = draft.seniorName,
-                    onValueChange = { draft = draft.copy(seniorName = it) },
-                    label = { Text("Nombre de tu madre") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Tema oscuro de alto contraste", style = MaterialTheme.typography.bodyLarge)
-                    Switch(
-                        checked = draft.darkTheme,
-                        onCheckedChange = { draft = draft.copy(darkTheme = it) }
+                    Text(
+                        text = "Ajustes del Cuidador",
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.weight(1f)
                     )
+                    Button(
+                        onClick = {
+                            onSave(draft)
+                            Toast.makeText(context, "Configuración guardada", Toast.LENGTH_SHORT).show()
+                            onBack()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.MomGreen)
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Guardar", maxLines = 1, softWrap = false)
+                    }
                 }
             }
-        }
 
-        // 1b. Pastillas y recordatorios (diarias, semanales, cada 15 días)
-        item {
-            SettingsCard("💊 Pastillas y recordatorios") {
-                Text(
-                    text = "Configura tomas diarias (mañana, mediodía, tarde/noche), semanales o cada 15 días.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = extra.secondaryText
-                )
-
-                draft.medications.forEach { med ->
+            // 1. Perfil, PIN y apariencia
+            item {
+                SettingsCard("👤 Perfil, PIN y Aspecto") {
+                    OutlinedTextField(
+                        value = draft.seniorName,
+                        onValueChange = { draft = draft.copy(seniorName = it) },
+                        label = { Text("Nombre de tu madre") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draft.caregiverPin,
+                        onValueChange = { raw ->
+                            val digits = raw.filter { it.isDigit() }.take(4)
+                            draft = draft.copy(caregiverPin = digits)
+                        },
+                        label = { Text("PIN del Cuidador (4 dígitos)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = med.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = MedicationEngine.formatScheduleDescription(med) +
-                                    if (med.instructions.isNotBlank()) " · ${med.instructions}" else "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = extra.secondaryText
-                            )
-                        }
-                        IconButton(onClick = {
-                            draft = draft.copy(medications = draft.medications.filterNot { it.id == med.id })
-                        }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = Color(0xFFB91C1C))
-                        }
+                        Text(
+                            text = "Tema oscuro de alto contraste",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = draft.darkTheme,
+                            onCheckedChange = { draft = draft.copy(darkTheme = it) }
+                        )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("Añadir toma o pastilla:", fontWeight = FontWeight.SemiBold)
-
-                OutlinedTextField(
-                    value = medName,
-                    onValueChange = { medName = it },
-                    label = { Text("Nombre (ej. Vitamina D, Pastillas mañana)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = medInstructions,
-                    onValueChange = { medInstructions = it },
-                    label = { Text("Indicación opcional (ej. Con el desayuno)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Momento del día:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    MedicationTimeSlot.entries.forEach { slot ->
-                        val selected = medSlot == slot
-                        Button(
-                            onClick = { medSlot = slot },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selected) MiDiaPalette.MomGreen else extra.cardBorder,
-                                contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
-                            )
-                        ) {
-                            Text("${slot.emoji} ${slot.label.substringBefore(" ")}", maxLines = 1)
-                        }
-                    }
-                }
-
-                Text("Frecuencia:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    MedicationFrequency.entries.forEach { freq ->
-                        val selected = medFreq == freq
-                        val shortLabel = when (freq) {
-                            MedicationFrequency.DAILY -> "Diaria"
-                            MedicationFrequency.WEEKLY -> "Semanal"
-                            MedicationFrequency.BIWEEKLY -> "Cada 15d"
-                        }
-                        Button(
-                            onClick = { medFreq = freq },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selected) MiDiaPalette.DadBlue else extra.cardBorder,
-                                contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
-                            )
-                        ) {
-                            Text(shortLabel, maxLines = 1)
-                        }
-                    }
-                }
-
-                if (medFreq == MedicationFrequency.WEEKLY || medFreq == MedicationFrequency.BIWEEKLY) {
+            // 1b. Pastillas y recordatorios (diarias, semanales, cada 15 días) con edición
+            item {
+                SettingsCard("💊 Pastillas y recordatorios") {
                     Text(
-                        text = "Día de la semana (${MedicationEngine.dayOfWeekName(medDayOfWeek)}):",
+                        text = "Configura tomas diarias (mañana, mediodía, tarde/noche), semanales o cada 15 días. Pulsa ✏️ para editar una toma ya guardada.",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
+                        color = extra.secondaryText
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        (1..7).forEach { isoDay ->
-                            val selected = medDayOfWeek == isoDay
-                            Button(
-                                onClick = { medDayOfWeek = isoDay },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(0.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selected) MiDiaPalette.AmberPrimary else extra.cardBorder,
-                                    contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+
+                    draft.medications.forEach { med ->
+                        val isBeingEdited = editingMedId == med.id
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isBeingEdited) "✏️ ${med.name}" else med.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isBeingEdited) MiDiaPalette.DadBlue else MaterialTheme.colorScheme.onSurface
                                 )
-                            ) {
-                                Text(MedicationEngine.dayOfWeekShort(isoDay))
+                                Text(
+                                    text = MedicationEngine.formatScheduleDescription(med) +
+                                        if (med.instructions.isNotBlank()) " · ${med.instructions}" else "",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = extra.secondaryText
+                                )
+                            }
+                            IconButton(onClick = {
+                                editingMedId = med.id
+                                medName = med.name
+                                medInstructions = med.instructions
+                                medSlot = med.timeSlot
+                                medFreq = med.frequency
+                                medDayOfWeek = med.dayOfWeek
+                                if (med.frequency == MedicationFrequency.BIWEEKLY && med.anchorEpochDay > 0L) {
+                                    val thisWeekAnchor = MedicationEngine.computeBiweeklyAnchorEpochDay(
+                                        dayOfWeekIso = med.dayOfWeek,
+                                        startsNextWeek = false
+                                    )
+                                    medStartsNextWeek = Math.floorMod(med.anchorEpochDay - thisWeekAnchor, 14L) != 0L
+                                } else {
+                                    medStartsNextWeek = false
+                                }
+                            }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MiDiaPalette.DadBlue)
+                            }
+                            IconButton(onClick = {
+                                if (editingMedId == med.id) {
+                                    editingMedId = null
+                                    medName = ""
+                                    medInstructions = ""
+                                }
+                                draft = draft.copy(medications = draft.medications.filterNot { it.id == med.id })
+                            }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = Color(0xFFB91C1C))
                             }
                         }
                     }
-                }
 
-                if (medFreq == MedicationFrequency.BIWEEKLY) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (editingMedId != null) "✏️ Editando toma seleccionada:" else "Añadir nueva toma o pastilla:",
+                        fontWeight = FontWeight.Bold,
+                        color = if (editingMedId != null) MiDiaPalette.DadBlue else MaterialTheme.colorScheme.onSurface
+                    )
+
+                    OutlinedTextField(
+                        value = medName,
+                        onValueChange = { medName = it },
+                        label = { Text("Nombre (ej. Vitamina D, Pastillas mañana)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = medInstructions,
+                        onValueChange = { medInstructions = it },
+                        label = { Text("Indicación opcional (ej. Con el desayuno)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("Momento del día:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MedicationTimeSlot.entries.forEach { slot ->
+                            val selected = medSlot == slot
+                            val shortTitle = when (slot) {
+                                MedicationTimeSlot.MORNING -> "Mañana"
+                                MedicationTimeSlot.MIDDAY -> "Mediodía"
+                                MedicationTimeSlot.EVENING -> "Tarde"
+                            }
+                            Button(
+                                onClick = { medSlot = slot },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (selected) MiDiaPalette.MomGreen else extra.cardBorder,
+                                    contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(text = slot.emoji, fontSize = 20.sp)
+                                    Text(
+                                        text = shortTitle,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text("Frecuencia:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MedicationFrequency.entries.forEach { freq ->
+                            val selected = medFreq == freq
+                            val shortLabel = when (freq) {
+                                MedicationFrequency.DAILY -> "Diaria"
+                                MedicationFrequency.WEEKLY -> "Semanal"
+                                MedicationFrequency.BIWEEKLY -> "Cada 15d"
+                            }
+                            Button(
+                                onClick = { medFreq = freq },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (selected) MiDiaPalette.DadBlue else extra.cardBorder,
+                                    contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            ) {
+                                Text(
+                                    text = shortLabel,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+
+                    if (medFreq == MedicationFrequency.WEEKLY || medFreq == MedicationFrequency.BIWEEKLY) {
+                        Text(
+                            text = "Día de la semana (${MedicationEngine.dayOfWeekName(medDayOfWeek)}):",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            (1..7).forEach { isoDay ->
+                                val selected = medDayOfWeek == isoDay
+                                Button(
+                                    onClick = { medDayOfWeek = isoDay },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 0.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (selected) MiDiaPalette.AmberPrimary else extra.cardBorder,
+                                        contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                                    )
+                                ) {
+                                    Text(
+                                        text = MedicationEngine.dayOfWeekShort(isoDay),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (medFreq == MedicationFrequency.BIWEEKLY) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { medStartsNextWeek = false },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (!medStartsNextWeek) MiDiaPalette.AmberPrimary else extra.cardBorder,
+                                    contentColor = if (!medStartsNextWeek) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            ) { Text("Esta semana", fontSize = 14.sp, maxLines = 1, softWrap = false) }
+                            Button(
+                                onClick = { medStartsNextWeek = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (medStartsNextWeek) MiDiaPalette.AmberPrimary else extra.cardBorder,
+                                    contentColor = if (medStartsNextWeek) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            ) { Text("Próxima sem.", fontSize = 14.sp, maxLines = 1, softWrap = false) }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = { medStartsNextWeek = false },
+                            onClick = {
+                                if (medName.isNotBlank()) {
+                                    val anchor = if (medFreq == MedicationFrequency.BIWEEKLY) {
+                                        MedicationEngine.computeBiweeklyAnchorEpochDay(
+                                            dayOfWeekIso = medDayOfWeek,
+                                            startsNextWeek = medStartsNextWeek
+                                        )
+                                    } else 0L
+
+                                    val currentEditId = editingMedId
+                                    if (currentEditId != null) {
+                                        draft = draft.copy(
+                                            medications = draft.medications.map { existing ->
+                                                if (existing.id == currentEditId) {
+                                                    existing.copy(
+                                                        name = medName.trim(),
+                                                        instructions = medInstructions.trim(),
+                                                        timeSlot = medSlot,
+                                                        frequency = medFreq,
+                                                        dayOfWeek = medDayOfWeek,
+                                                        anchorEpochDay = anchor
+                                                    )
+                                                } else existing
+                                            }
+                                        )
+                                        editingMedId = null
+                                        Toast.makeText(context, "Toma actualizada (pulsa Guardar arriba)", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val newMed = MedicationItem(
+                                            name = medName.trim(),
+                                            instructions = medInstructions.trim(),
+                                            timeSlot = medSlot,
+                                            frequency = medFreq,
+                                            dayOfWeek = medDayOfWeek,
+                                            anchorEpochDay = anchor
+                                        )
+                                        draft = draft.copy(medications = draft.medications + newMed)
+                                    }
+                                    medName = ""
+                                    medInstructions = ""
+                                } else {
+                                    Toast.makeText(context, "Escribe el nombre de la toma o pastilla", Toast.LENGTH_SHORT).show()
+                                }
+                            },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (!medStartsNextWeek) MiDiaPalette.AmberPrimary else extra.cardBorder,
-                                contentColor = if (!medStartsNextWeek) Color.White else MaterialTheme.colorScheme.onSurface
+                                containerColor = if (editingMedId != null) MiDiaPalette.DadBlue else MiDiaPalette.AmberPrimary,
+                                contentColor = Color.White
                             )
-                        ) { Text("Toca esta semana") }
-                        Button(
-                            onClick = { medStartsNextWeek = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (medStartsNextWeek) MiDiaPalette.AmberPrimary else extra.cardBorder,
-                                contentColor = if (medStartsNextWeek) Color.White else MaterialTheme.colorScheme.onSurface
-                            )
-                        ) { Text("Próxima semana") }
+                        ) {
+                            Icon(if (editingMedId != null) Icons.Default.Save else Icons.Default.Add, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (editingMedId != null) "Aplicar cambios" else "Añadir pastilla", maxLines = 1)
+                        }
+
+                        if (editingMedId != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    editingMedId = null
+                                    medName = ""
+                                    medInstructions = ""
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Cancelar")
+                            }
+                        }
                     }
                 }
-
-                Button(
-                    onClick = {
-                        if (medName.isNotBlank()) {
-                            val anchor = if (medFreq == MedicationFrequency.BIWEEKLY) {
-                                MedicationEngine.computeBiweeklyAnchorEpochDay(
-                                    dayOfWeekIso = medDayOfWeek,
-                                    startsNextWeek = medStartsNextWeek
-                                )
-                            } else 0L
-                            val newMed = MedicationItem(
-                                name = medName.trim(),
-                                instructions = medInstructions.trim(),
-                                timeSlot = medSlot,
-                                frequency = medFreq,
-                                dayOfWeek = medDayOfWeek,
-                                anchorEpochDay = anchor
-                            )
-                            draft = draft.copy(medications = draft.medications + newMed)
-                            medName = ""
-                            medInstructions = ""
-                        } else {
-                            Toast.makeText(context, "Escribe el nombre de la toma o pastilla", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Añadir pastilla")
-                }
             }
-        }
 
         // 1c. Histórico de tomas de pastillas para el cuidador
         item {
@@ -873,6 +994,7 @@ fun CaregiverSettingsScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
     }
 }
 

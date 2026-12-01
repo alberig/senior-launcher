@@ -447,7 +447,7 @@ fun HoyScreen(
             }
         }
 
-        // 9. Botones de utilidad suaves al pie (Actualizar + Volver a Inicio Fácil)
+        // 9. Botón de utilidad al pie
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
@@ -462,24 +462,8 @@ fun HoyScreen(
                     Text("Actualizar información de hoy", style = MaterialTheme.typography.labelLarge)
                 }
 
-                val launcherIntent = context.packageManager.getLaunchIntentForPackage("com.seniorlauncher")
-                if (launcherIntent != null) {
-                    OutlinedButton(
-                        onClick = { runCatching { context.startActivity(launcherIntent) } },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.secondary)
-                    ) {
-                        Icon(Icons.Default.Home, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Volver a Inicio Fácil", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-
                 Text(
-                    text = "Cuidador: mantén pulsada la tarjeta de la fecha arriba para abrir Ajustes.",
+                    text = "Cuidador: mantén pulsada la tarjeta de la fecha arriba para abrir Ajustes (con PIN).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = extra.secondaryText,
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)

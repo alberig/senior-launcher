@@ -205,9 +205,9 @@ object ImmichRepository {
             val isVideo = type == "VIDEO"
 
             val exif = obj.optJSONObject("exifInfo")
-            val rawDate = exif?.optString("dateTimeOriginal", "").orEmpty()
-                .ifBlank { obj.optString("localDateTime", "") }
-                .ifBlank { obj.optString("fileCreatedAt", "") }
+            val rawDate = exif.optCleanString("dateTimeOriginal")
+                .ifBlank { obj.optCleanString("localDateTime") }
+                .ifBlank { obj.optCleanString("fileCreatedAt") }
 
             val parsedDate = parseIsoLocalDate(rawDate)
             val dateLabel = parsedDate?.format(spanishDateFormatter)
@@ -219,16 +219,16 @@ object ImmichRepository {
                 parsedDate.dayOfMonth == today.dayOfMonth &&
                 parsedDate.year < today.year
 
-            val yearsAgo = if (isOnThisDay && parsedDate != null) {
-                (today.year - parsedDate.year).coerceAtLeast(1)
+            val yearsAgo = if (isOnThisDay) {
+                (today.year - parsedDate!!.year).coerceAtLeast(1)
             } else {
                 null
             }
 
-            val city = exif?.optString("city", "").orEmpty().trim()
-            val country = exif?.optString("country", "").orEmpty().trim()
+            val city = exif.optCleanString("city")
+            val country = exif.optCleanString("country")
             val locationLabel = listOf(city, country).filter { it.isNotEmpty() }.joinToString(", ")
-            val description = exif?.optString("description", "").orEmpty().trim()
+            val description = exif.optCleanString("description")
 
             // Personas reconocidas en Immich (caras con nombre)
             val peopleNames = mutableListOf<String>()
@@ -236,7 +236,7 @@ object ImmichRepository {
             if (peopleArray != null) {
                 for (p in 0 until peopleArray.length()) {
                     val personObj = peopleArray.optJSONObject(p) ?: continue
-                    val pName = personObj.optString("name", "").trim()
+                    val pName = personObj.optCleanString("name")
                     if (pName.isNotEmpty() && !peopleNames.any { it.equals(pName, ignoreCase = true) }) {
                         peopleNames.add(pName)
                     }
@@ -312,8 +312,10 @@ object ImmichRepository {
         city: String,
         date: LocalDate?
     ): String {
-        val cleanNames = peopleNames.map { it.trim() }.filter { it.isNotEmpty() }
-        val cleanCity = city.trim()
+        val cleanNames = peopleNames
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+        val cleanCity = city.trim().let { if (it.equals("null", ignoreCase = true)) "" else it }
         val seasonYear = date?.let { buildSeasonAndYear(it) }.orEmpty()
 
         val whoWhere = when {
@@ -370,6 +372,15 @@ object ImmichRepository {
             else -> "Invierno"
         }
         return "$season ${date.year}"
+    }
+
+    /**
+     * Evita el bug clásico de org.json.JSONObject.optString donde un valor JSON null devuelve "null".
+     */
+    private fun JSONObject?.optCleanString(key: String): String {
+        if (this == null || isNull(key)) return ""
+        val value = optString(key, "").trim()
+        return if (value.equals("null", ignoreCase = true)) "" else value
     }
 
     private fun parseIsoLocalDate(raw: String): LocalDate? {

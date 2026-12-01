@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.seniorlauncher.midia.data.model.CaregiverNote
 import com.seniorlauncher.midia.data.model.MedicationIntakeRecord
 import com.seniorlauncher.midia.data.model.MiDiaConfig
+import com.seniorlauncher.midia.data.model.defaultRadioStations
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -38,11 +39,40 @@ class MiDiaConfigStore(private val context: Context) {
 
     val configFlow: Flow<MiDiaConfig> = context.miDiaDataStore.data.map { prefs ->
         val raw = prefs[Keys.CONFIG_JSON]
-        if (raw.isNullOrBlank()) {
+        val parsed = if (raw.isNullOrBlank()) {
             MiDiaConfig()
         } else {
             runCatching { json.decodeFromString<MiDiaConfig>(raw) }.getOrElse { MiDiaConfig() }
         }
+        migrateLegacyConfig(parsed)
+    }
+
+    /**
+     * Actualiza automáticamente enlaces de radio antiguos que dejaron de emitir.
+     */
+    private fun migrateLegacyConfig(cfg: MiDiaConfig): MiDiaConfig {
+        val hasDeadRne = cfg.radioStations.any { it.streamUrl.contains("rtvelivestream.akamaized.net") }
+        val fixedStations = if (hasDeadRne) {
+            val defaultsById = defaultRadioStations().associateBy { it.id }
+            cfg.radioStations.map { st ->
+                if (st.streamUrl.contains("rtvelivestream.akamaized.net") && defaultsById.containsKey(st.id)) {
+                    defaultsById.getValue(st.id)
+                } else {
+                    st
+                }
+            }
+        } else {
+            cfg.radioStations
+        }
+        val fixedRss = if (cfg.newsRssUrl.contains("api2.rtve.es/rss/temas_noticias.xml")) {
+            "https://www.20minutos.es/rss/"
+        } else {
+            cfg.newsRssUrl
+        }
+        return cfg.copy(
+            radioStations = fixedStations,
+            newsRssUrl = fixedRss
+        )
     }
 
     val favoriteIdsFlow: Flow<Set<String>> = context.miDiaDataStore.data.map { prefs ->

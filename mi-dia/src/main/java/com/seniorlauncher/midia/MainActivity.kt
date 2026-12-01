@@ -11,8 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -36,11 +36,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seniorlauncher.midia.domain.MedicationEngine
 import com.seniorlauncher.midia.ui.MiDiaViewModel
+import com.seniorlauncher.midia.ui.components.MiDiaTopBackBar
+import com.seniorlauncher.midia.ui.screens.CaregiverPinScreen
 import com.seniorlauncher.midia.ui.screens.CaregiverSettingsScreen
 import com.seniorlauncher.midia.ui.screens.HoyScreen
 import com.seniorlauncher.midia.ui.screens.JuegoMentalScreen
@@ -66,13 +69,27 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MiDiaRoot(viewModel = viewModel)
+            MiDiaRoot(
+                viewModel = viewModel,
+                onExitToLauncher = {
+                    val launcherIntent = packageManager.getLaunchIntentForPackage("com.seniorlauncher")
+                    if (launcherIntent != null) {
+                        launcherIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { startActivity(launcherIntent) }
+                    } else {
+                        finish()
+                    }
+                }
+            )
         }
     }
 }
 
 @Composable
-private fun MiDiaRoot(viewModel: MiDiaViewModel) {
+private fun MiDiaRoot(
+    viewModel: MiDiaViewModel,
+    onExitToLauncher: () -> Unit
+) {
     val context = LocalContext.current
     val config by viewModel.config.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,9 +109,14 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
     val radioError by viewModel.radioError.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(MiDiaTab.HOY) }
+    var showPinPrompt by rememberSaveable { mutableStateOf(false) }
     var showCaregiverSettings by rememberSaveable { mutableStateOf(false) }
     var showPhotoFrame by rememberSaveable { mutableStateOf(false) }
     var wasCharging by rememberSaveable { mutableStateOf<Boolean?>(null) }
+
+    val requestOpenCaregiverSettings = {
+        showPinPrompt = true
+    }
 
     // Detectar cuando se enchufa el cargador para activar automáticamente el Modo Marco de Fotos
     DisposableEffect(config.autoPhotoFrameOnCharge) {
@@ -104,7 +126,7 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                 val isChargingNow = plugged != 0
                 val prev = wasCharging
                 wasCharging = isChargingNow
-                if (config.autoPhotoFrameOnCharge && prev == false && isChargingNow && !showCaregiverSettings) {
+                if (config.autoPhotoFrameOnCharge && prev == false && isChargingNow && !showCaregiverSettings && !showPinPrompt) {
                     showPhotoFrame = true
                 }
             }
@@ -132,6 +154,24 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                     onExit = { showPhotoFrame = false }
                 )
             }
+            showPinPrompt -> {
+                Scaffold { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        CaregiverPinScreen(
+                            expectedPin = config.caregiverPin,
+                            onUnlocked = {
+                                showPinPrompt = false
+                                showCaregiverSettings = true
+                            },
+                            onCancel = { showPinPrompt = false }
+                        )
+                    }
+                }
+            }
             showCaregiverSettings -> {
                 Scaffold { innerPadding ->
                     Box(
@@ -154,7 +194,9 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
             else -> {
                 Scaffold(
                     bottomBar = {
-                        NavigationBar(modifier = Modifier.height(84.dp)) {
+                        // Sin altura fija rígida para que respete los insets de la barra de navegación
+                        // del sistema y nunca se recorten los iconos ni las etiquetas.
+                        NavigationBar {
                             MiDiaTab.entries.forEach { tab ->
                                 val selected = currentTab == tab
                                 NavigationBarItem(
@@ -164,14 +206,16 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                                         Icon(
                                             imageVector = tab.icon,
                                             contentDescription = tab.label,
-                                            modifier = Modifier.size(30.dp)
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     },
                                     label = {
                                         Text(
                                             text = tab.label,
-                                            fontSize = 13.sp,
+                                            fontSize = 12.sp,
                                             maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                         )
                                     }
@@ -180,64 +224,87 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                         }
                     }
                 ) { innerPadding ->
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        when (currentTab) {
-                            MiDiaTab.HOY -> HoyScreen(
-                                uiState = uiState,
-                                config = config,
-                                lastNote = lastNote,
-                                todayMedications = todayMedications,
-                                isSpeaking = isSpeaking,
-                                isBrainDoneToday = isBrainDoneToday,
-                                onSpeakDay = { viewModel.speakFullDay() },
-                                onSpeakText = { viewModel.speakText(it) },
-                                onAcknowledgeNote = { viewModel.acknowledgeNote() },
-                                onMarkMedicationTaken = { viewModel.markMedicationTaken(it) },
-                                onUndoMedicationTaken = { viewModel.undoMedicationTaken(it) },
-                                onRevealProverb = { viewModel.revealProverb() },
-                                onOpenBrainGame = { currentTab = MiDiaTab.JUEGO },
-                                onOpenMemories = { currentTab = MiDiaTab.RECUERDOS },
-                                onOpenPhotoFrame = { showPhotoFrame = true },
-                                onOpenCaregiverSettings = { showCaregiverSettings = true },
-                                onRefresh = { viewModel.refreshAll() }
-                            )
-                            MiDiaTab.RECUERDOS -> RecuerdosScreen(
-                                memories = uiState.memories,
-                                favoriteIds = favoriteIds,
-                                config = config,
-                                errorMessage = uiState.memoriesError,
-                                onToggleFavorite = { viewModel.toggleMemoryFavorite(it) },
-                                onOpenPhotoFrame = { showPhotoFrame = true },
-                                onOpenSettings = { showCaregiverSettings = true }
-                            )
-                            MiDiaTab.JUEGO -> JuegoMentalScreen(
-                                seniorName = config.seniorName,
-                                brainDoneEpochDays = brainDoneEpochDays,
-                                onSpeakText = { viewModel.speakText(it) },
-                                onCompletedDailySession = { viewModel.markBrainExerciseCompletedToday() },
-                                onBackToToday = { currentTab = MiDiaTab.HOY }
-                            )
-                            MiDiaTab.NOTICIAS -> NoticiasScreen(
-                                headlines = uiState.headlines,
-                                isLoading = uiState.newsLoading,
-                                isSpeaking = isSpeaking,
-                                onSpeakText = { viewModel.speakText(it) },
-                                onStopSpeaking = { viewModel.stopSpeaking() },
-                                onRefresh = { viewModel.refreshAll() }
-                            )
-                            MiDiaTab.RADIO -> RadioScreen(
-                                stations = config.radioStations,
-                                currentStation = currentStation,
-                                isPlaying = isRadioPlaying,
-                                isBuffering = isRadioBuffering,
-                                errorMessage = radioError,
-                                onToggleStation = { viewModel.toggleRadioStation(it) },
-                                onStopRadio = { viewModel.stopRadio() }
-                            )
+                        // Flecha grande fija de Volver estilo Inicio Fácil
+                        val backLabel = if (currentTab == MiDiaTab.HOY) {
+                            "Volver a Inicio Fácil"
+                        } else {
+                            "Atrás / Hoy"
+                        }
+                        MiDiaTopBackBar(
+                            label = backLabel,
+                            onBackClick = {
+                                if (currentTab == MiDiaTab.HOY) {
+                                    onExitToLauncher()
+                                } else {
+                                    currentTab = MiDiaTab.HOY
+                                }
+                            }
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        ) {
+                            when (currentTab) {
+                                MiDiaTab.HOY -> HoyScreen(
+                                    uiState = uiState,
+                                    config = config,
+                                    lastNote = lastNote,
+                                    todayMedications = todayMedications,
+                                    isSpeaking = isSpeaking,
+                                    isBrainDoneToday = isBrainDoneToday,
+                                    onSpeakDay = { viewModel.speakFullDay() },
+                                    onSpeakText = { viewModel.speakText(it) },
+                                    onAcknowledgeNote = { viewModel.acknowledgeNote() },
+                                    onMarkMedicationTaken = { viewModel.markMedicationTaken(it) },
+                                    onUndoMedicationTaken = { viewModel.undoMedicationTaken(it) },
+                                    onRevealProverb = { viewModel.revealProverb() },
+                                    onOpenBrainGame = { currentTab = MiDiaTab.JUEGO },
+                                    onOpenMemories = { currentTab = MiDiaTab.RECUERDOS },
+                                    onOpenPhotoFrame = { showPhotoFrame = true },
+                                    onOpenCaregiverSettings = requestOpenCaregiverSettings,
+                                    onRefresh = { viewModel.refreshAll() }
+                                )
+                                MiDiaTab.RECUERDOS -> RecuerdosScreen(
+                                    memories = uiState.memories,
+                                    favoriteIds = favoriteIds,
+                                    config = config,
+                                    errorMessage = uiState.memoriesError,
+                                    onToggleFavorite = { viewModel.toggleMemoryFavorite(it) },
+                                    onOpenPhotoFrame = { showPhotoFrame = true },
+                                    onOpenSettings = requestOpenCaregiverSettings
+                                )
+                                MiDiaTab.JUEGO -> JuegoMentalScreen(
+                                    seniorName = config.seniorName,
+                                    brainDoneEpochDays = brainDoneEpochDays,
+                                    onSpeakText = { viewModel.speakText(it) },
+                                    onCompletedDailySession = { viewModel.markBrainExerciseCompletedToday() },
+                                    onBackToToday = { currentTab = MiDiaTab.HOY }
+                                )
+                                MiDiaTab.NOTICIAS -> NoticiasScreen(
+                                    headlines = uiState.headlines,
+                                    isLoading = uiState.newsLoading,
+                                    isSpeaking = isSpeaking,
+                                    onSpeakText = { viewModel.speakText(it) },
+                                    onStopSpeaking = { viewModel.stopSpeaking() },
+                                    onRefresh = { viewModel.refreshAll() }
+                                )
+                                MiDiaTab.RADIO -> RadioScreen(
+                                    stations = config.radioStations,
+                                    currentStation = currentStation,
+                                    isPlaying = isRadioPlaying,
+                                    isBuffering = isRadioBuffering,
+                                    errorMessage = radioError,
+                                    onToggleStation = { viewModel.toggleRadioStation(it) },
+                                    onStopRadio = { viewModel.stopRadio() }
+                                )
+                            }
                         }
                     }
                 }

@@ -191,5 +191,14 @@ class MiDiaDomainTest {
                 date = LocalDate.of(2026, 7, 15)
             )
         )
+        // Nunca debe decir "en null" cuando el EXIF devuelve null
+        assertEquals(
+            "Bruno. Otoño 2026",
+            ImmichRepository.buildNaturalCaption(
+                peopleNames = listOf("Bruno", "null"),
+                city = "null",
+                date = LocalDate.of(2026, 10, 24)
+            )
+        )
     }
 }

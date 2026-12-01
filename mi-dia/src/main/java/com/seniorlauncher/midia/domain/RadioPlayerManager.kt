@@ -1,6 +1,7 @@
 package com.seniorlauncher.midia.domain
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -8,16 +9,23 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.seniorlauncher.midia.data.model.RadioStation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Reproductor de radio por internet muy sencillo basado en Media3 ExoPlayer.
+ * Reproductor de radio por internet basado en Media3 ExoPlayer con soporte completo
+ * de redirecciones HTTPS/HTTP y User-Agent estándar para emisoras españolas.
  */
 class RadioPlayerManager(context: Context) {
+
+    companion object {
+        private const val TAG = "RadioPlayerManager"
+    }
 
     private val appContext = context.applicationContext
     private var player: ExoPlayer? = null
@@ -44,7 +52,17 @@ class RadioPlayerManager(context: Context) {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        // Habilitar redirecciones entre protocolos (https <-> http) usadas por RNE, SER, COPE y Radiolé
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(15_000)
+            .setUserAgent("Mozilla/5.0 (Linux; Android 14) MiDiaRadio/1.0")
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
+
         val exo = ExoPlayer.Builder(appContext)
+            .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(attrs, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
@@ -63,9 +81,10 @@ class RadioPlayerManager(context: Context) {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                Log.e(TAG, "Error reproduciendo radio: ${error.errorCodeName}", error)
                 _isBuffering.value = false
                 _isPlaying.value = false
-                _errorMessage.value = "No se pudo sintonizar esta emisora ahora mismo. Prueba con otra."
+                _errorMessage.value = "No se pudo sintonizar esta emisora ahora mismo. Comprueba el Wi-Fi o prueba con otra."
             }
         })
         player = exo

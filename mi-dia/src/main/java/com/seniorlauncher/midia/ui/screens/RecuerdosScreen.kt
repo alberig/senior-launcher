@@ -615,143 +615,156 @@ private fun FullScreenMemoryDialog(
                 )
             }
 
-            // Barra superior: contador, Girar y Cerrar
-            Row(
+            // Barra superior: leyenda arriba + botones amplios Girar y Cerrar sin recortes
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
-                    .background(Color.Black.copy(alpha = 0.65f))
+                    .background(Color.Black.copy(alpha = 0.72f))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.caption.ifBlank { item.dateLabel },
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Foto ${currentIndex + 1} de $totalCount · ${item.dateLabel}",
-                        color = Color(0xFFCBD5E1),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        activity?.requestedOrientation = if (isCurrentlyLandscape) {
-                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                        } else {
-                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, Color.White),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                Text(
+                    text = item.caption.ifBlank { item.dateLabel },
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.ScreenRotation, contentDescription = "Girar", tint = Color.White)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Girar", color = Color.White)
-                }
+                    OutlinedButton(
+                        onClick = {
+                            activity?.requestedOrientation = if (isCurrentlyLandscape) {
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            } else {
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, Color.White),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.ScreenRotation, contentDescription = "Girar", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Girar", color = Color.White, maxLines = 1, softWrap = false)
+                    }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Button(
-                    onClick = {
-                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-                        onDismiss()
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFB91C1C),
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar")
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Cerrar")
+                    Button(
+                        onClick = {
+                            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                            onDismiss()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFB91C1C),
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar", modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Cerrar", maxLines = 1, softWrap = false)
+                    }
                 }
             }
 
-            // Barra inferior: Anterior, Zoom -, Zoom +, Siguiente
-            Row(
+            // Barra inferior en 2 filas amplias para que ningún botón (Alejar/Acercar/Anterior/Siguiente) se corte
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .background(Color.Black.copy(alpha = 0.68f))
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
-                    onClick = onPrev,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(58.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.DadBlue),
-                    contentPadding = PaddingValues(horizontal = 8.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Anterior")
+                    Button(
+                        onClick = {
+                            val next = (scale - 0.6f).coerceAtLeast(1f)
+                            scale = next
+                            if (next <= 1.05f) offset = Offset.Zero
+                        },
+                        enabled = scale > 1.05f,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF334155),
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Icon(Icons.Default.ZoomOut, contentDescription = "Alejar", modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Alejar", maxLines = 1, softWrap = false)
+                    }
+
+                    Button(
+                        onClick = {
+                            scale = (scale + 0.7f).coerceAtMost(4.5f)
+                        },
+                        enabled = scale < 4.4f,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MiDiaPalette.AmberPrimary,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Icon(Icons.Default.ZoomIn, contentDescription = "Acercar", modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Acercar", maxLines = 1, softWrap = false)
+                    }
                 }
 
-                Button(
-                    onClick = {
-                        val next = (scale - 0.6f).coerceAtLeast(1f)
-                        scale = next
-                        if (next <= 1.05f) offset = Offset.Zero
-                    },
-                    enabled = scale > 1.05f,
-                    modifier = Modifier
-                        .weight(1.2f)
-                        .height(58.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF334155),
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 8.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.ZoomOut, contentDescription = "Alejar")
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Alejar")
-                }
+                    Button(
+                        onClick = onPrev,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.DadBlue),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Anterior", modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Anterior", maxLines = 1, softWrap = false)
+                    }
 
-                Button(
-                    onClick = {
-                        scale = (scale + 0.7f).coerceAtMost(4.5f)
-                    },
-                    enabled = scale < 4.4f,
-                    modifier = Modifier
-                        .weight(1.2f)
-                        .height(58.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MiDiaPalette.AmberPrimary,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 8.dp)
-                ) {
-                    Icon(Icons.Default.ZoomIn, contentDescription = "Acercar")
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Acercar")
-                }
-
-                Button(
-                    onClick = onNext,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(58.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.MomGreen),
-                    contentPadding = PaddingValues(horizontal = 8.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Siguiente")
+                    Button(
+                        onClick = onNext,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.MomGreen),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text("Siguiente", maxLines = 1, softWrap = false)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Siguiente", modifier = Modifier.size(22.dp))
+                    }
                 }
             }
         }
