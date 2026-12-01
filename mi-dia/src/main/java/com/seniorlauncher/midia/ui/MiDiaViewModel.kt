@@ -20,6 +20,7 @@ import com.seniorlauncher.midia.domain.DailyProverbProvider
 import com.seniorlauncher.midia.domain.GrandchildCalendarService
 import com.seniorlauncher.midia.domain.ImmichRepository
 import com.seniorlauncher.midia.domain.MedicationEngine
+import com.seniorlauncher.midia.domain.MiDiaUpdateManager
 import com.seniorlauncher.midia.domain.NewsRssService
 import com.seniorlauncher.midia.domain.SeasonAndPeriodEngine
 import com.seniorlauncher.midia.domain.TelegramNoteService
@@ -93,11 +94,36 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(MiDiaUiState())
     val uiState: StateFlow<MiDiaUiState> = _uiState.asStateFlow()
 
+    private var otaCheckedThisSession = false
+
     init {
         viewModelScope.launch {
             configStore.configFlow.collect { cfg ->
                 refreshLocalSections(cfg)
                 refreshAllRemote(cfg)
+                if (!otaCheckedThisSession) {
+                    otaCheckedThisSession = true
+                    checkAutoOtaInBackground(cfg)
+                }
+            }
+        }
+    }
+
+    private fun checkAutoOtaInBackground(cfg: MiDiaConfig) {
+        viewModelScope.launch {
+            if (!MiDiaUpdateManager.canInstallPackages(app)) return@launch
+            when (val res = MiDiaUpdateManager.checkForUpdate(app)) {
+                is MiDiaUpdateManager.CheckResult.UpdateAvailable -> {
+                    TelegramNoteService.sendCaregiverMessage(
+                        cfg,
+                        "⬆️ Nueva versión de Mi Día (${res.info.tagName}) disponible. Descargando actualización automática..."
+                    )
+                    val apk = MiDiaUpdateManager.downloadApk(app, res.info.downloadUrl)
+                    if (apk != null) {
+                        MiDiaUpdateManager.installApk(app, apk)
+                    }
+                }
+                else -> Unit
             }
         }
     }

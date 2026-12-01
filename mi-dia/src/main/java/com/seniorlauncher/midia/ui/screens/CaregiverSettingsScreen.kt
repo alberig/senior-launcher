@@ -60,6 +60,7 @@ import com.seniorlauncher.midia.data.model.MiDiaConfig
 import com.seniorlauncher.midia.domain.GrandchildCalendarService
 import com.seniorlauncher.midia.domain.ImmichRepository
 import com.seniorlauncher.midia.domain.MedicationEngine
+import com.seniorlauncher.midia.domain.MiDiaUpdateManager
 import com.seniorlauncher.midia.domain.TelegramNoteService
 import com.seniorlauncher.midia.domain.WeatherService
 import com.seniorlauncher.midia.ui.theme.LocalMiDiaColors
@@ -84,6 +85,8 @@ fun CaregiverSettingsScreen(
     var immichTestResult by remember { mutableStateOf<String?>(null) }
     var calendarTestResult by remember { mutableStateOf<String?>(null) }
     var telegramTestResult by remember { mutableStateOf<String?>(null) }
+    var otaStatusMessage by remember { mutableStateOf<String?>(null) }
+    var isCheckingOta by remember { mutableStateOf(false) }
 
     // Buscador de ciudad
     var citySearchQuery by remember { mutableStateOf(initialConfig.cityName) }
@@ -929,6 +932,92 @@ fun CaregiverSettingsScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+        }
+
+        // 8b. Actualizaciones Remotas (OTA vía GitHub Releases)
+        item {
+            val currentVersion = remember { MiDiaUpdateManager.getAppVersionName(context) }
+            val hasInstallPerm = MiDiaUpdateManager.canInstallPackages(context)
+
+            SettingsCard("🔄 Actualizaciones Remotas (OTA)") {
+                Text(
+                    text = "Versión instalada: v$currentVersion · Repositorio: alberig/senior-launcher",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
+
+                if (!hasInstallPerm) {
+                    Text(
+                        text = "⚠️ Falta activar el permiso de instalar aplicaciones desconocidas para que Mi Día se actualice sola a distancia.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MiDiaPalette.AmberDarkText
+                    )
+                    OutlinedButton(
+                        onClick = { MiDiaUpdateManager.openInstallPermissionSettings(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Activar permiso de instalación OTA")
+                    }
+                } else {
+                    Text(
+                        text = "✅ Permiso de instalación OTA activado.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MiDiaPalette.MomGreenDarkText
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        if (isCheckingOta) return@Button
+                        if (!MiDiaUpdateManager.canInstallPackages(context)) {
+                            otaStatusMessage = "Activa primero el permiso de instalar aplicaciones desconocidas."
+                            MiDiaUpdateManager.openInstallPermissionSettings(context)
+                            return@Button
+                        }
+                        isCheckingOta = true
+                        otaStatusMessage = "Buscando nueva versión en GitHub..."
+                        scope.launch {
+                            when (val res = MiDiaUpdateManager.checkForUpdate(context)) {
+                                is MiDiaUpdateManager.CheckResult.UpdateAvailable -> {
+                                    otaStatusMessage = "Nueva versión encontrada (${res.info.tagName}). Descargando ${res.info.apkFileName}..."
+                                    val apk = MiDiaUpdateManager.downloadApk(context, res.info.downloadUrl)
+                                    if (apk != null) {
+                                        otaStatusMessage = "APK descargado. Iniciando instalación..."
+                                        MiDiaUpdateManager.installApk(context, apk)
+                                    } else {
+                                        otaStatusMessage = "Error al descargar el archivo APK desde GitHub."
+                                    }
+                                }
+                                is MiDiaUpdateManager.CheckResult.UpToDate -> {
+                                    otaStatusMessage = "✅ Ya tienes la última versión instalada (v${res.currentVersion})."
+                                }
+                                is MiDiaUpdateManager.CheckResult.Error -> {
+                                    otaStatusMessage = "Error al comprobar actualización: ${res.message}"
+                                }
+                            }
+                            isCheckingOta = false
+                        }
+                    },
+                    enabled = !isCheckingOta,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MiDiaPalette.DadBlue,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(if (isCheckingOta) "Comprobando..." else "Buscar actualización en GitHub")
+                }
+
+                otaStatusMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
 

@@ -201,4 +201,16 @@ class MiDiaDomainTest {
             )
         )
     }
+
+    @Test
+    fun testOtaTagParsingAndVersionComparison() {
+        assertEquals("1.2", MiDiaUpdateManager.extractVersionFromTag("midia-v1.2"))
+        assertEquals("1.1.3", MiDiaUpdateManager.extractVersionFromTag("mi-dia-v1.1.3"))
+        assertEquals("2.0", MiDiaUpdateManager.extractVersionFromTag("v2.0"))
+
+        assertTrue(MiDiaUpdateManager.isRemoteNewer("1.1", "1.0"))
+        assertTrue(MiDiaUpdateManager.isRemoteNewer("1.10", "1.2"))
+        assertFalse(MiDiaUpdateManager.isRemoteNewer("1.0", "1.0"))
+        assertFalse(MiDiaUpdateManager.isRemoteNewer("1.0", "1.1"))
+    }
 }
