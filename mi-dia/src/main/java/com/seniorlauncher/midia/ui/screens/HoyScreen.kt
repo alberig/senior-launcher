@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PhotoSizeSelectActual
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.ThumbUp
@@ -75,10 +76,12 @@ fun HoyScreen(
     config: MiDiaConfig,
     lastNote: CaregiverNote?,
     isSpeaking: Boolean,
+    isBrainDoneToday: Boolean,
     onSpeakDay: () -> Unit,
     onSpeakText: (String) -> Unit,
     onAcknowledgeNote: () -> Unit,
     onRevealProverb: () -> Unit,
+    onOpenBrainGame: () -> Unit,
     onOpenMemories: () -> Unit,
     onOpenPhotoFrame: () -> Unit,
     onOpenCaregiverSettings: () -> Unit,
@@ -214,6 +217,65 @@ fun HoyScreen(
         uiState.weather?.let { weather ->
             item {
                 WeatherHumanCard(weather = weather)
+            }
+        }
+
+        // 6b. Tarjeta del Juego Mental Diario (sin prisas, adaptado a memoria y bradipsiquia)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (extra.isDark) MiDiaPalette.DarkCard
+                    else if (isBrainDoneToday) MiDiaPalette.MomGreenSoft else Color(0xFFF0FDF4)
+                ),
+                border = BorderStroke(2.dp, MiDiaPalette.MomGreen)
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (isBrainDoneToday) Icons.Default.CheckCircle else Icons.Default.Psychology,
+                            contentDescription = null,
+                            tint = MiDiaPalette.MomGreen,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = if (isBrainDoneToday) "¡Mente entrenada hoy!" else "Juego mental de hoy",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (isBrainDoneToday) {
+                            "Ya has completado el ejercicio de hoy. Si te apetece, puedes jugar otra ronda nueva."
+                        } else {
+                            "4 ejercicios muy suaves y sin prisas para mantener la memoria despierta."
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = extra.secondaryText
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Button(
+                        onClick = onOpenBrainGame,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MiDiaPalette.MomGreen,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Default.Psychology, contentDescription = null)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = if (isBrainDoneToday) "Jugar otra ronda" else "Empezar juego de hoy",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
             }
         }
 

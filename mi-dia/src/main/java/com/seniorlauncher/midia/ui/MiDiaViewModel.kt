@@ -69,6 +69,12 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = null
     )
 
+    val brainDoneEpochDays: StateFlow<Set<Long>> = configStore.brainDoneEpochDaysFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptySet()
+    )
+
     val isSpeaking: StateFlow<Boolean> = speechNarrator.isSpeaking
     val isRadioPlaying: StateFlow<Boolean> = radioPlayer.isPlaying
     val isRadioBuffering: StateFlow<Boolean> = radioPlayer.isBuffering
@@ -212,6 +218,21 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
     fun saveConfig(newConfig: MiDiaConfig) {
         viewModelScope.launch {
             configStore.saveConfig(newConfig)
+        }
+    }
+
+    fun markBrainExerciseCompletedToday() {
+        viewModelScope.launch {
+            val todayEpoch = java.time.LocalDate.now().toEpochDay()
+            val firstTimeToday = configStore.markBrainExerciseDone(todayEpoch)
+            val cfg = configStore.getConfig()
+            val name = cfg.seniorName.ifBlank { "Tu madre" }
+            if (firstTimeToday) {
+                TelegramNoteService.sendCaregiverMessage(
+                    cfg,
+                    "🧠 ¡$name ha completado su ejercicio mental diario en Mi Día!"
+                )
+            }
         }
     }
 }

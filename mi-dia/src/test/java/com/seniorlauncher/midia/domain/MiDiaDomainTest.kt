@@ -77,4 +77,25 @@ class MiDiaDomainTest {
         assertTrue(events.any { it.title == "Leo con Mamá" && it.startDate == LocalDate.of(2026, 12, 1) && it.endDateInclusive == LocalDate.of(2026, 12, 2) })
         assertTrue(events.any { it.title == "Leo con Papá" && it.startDate == LocalDate.of(2026, 12, 3) })
     }
+
+    @Test
+    fun testBrainExerciseSessionStructureAndDeterminism() {
+        val date = LocalDate.of(2026, 12, 1)
+        val sessionA = BrainExerciseEngine.generateSession(today = date, roundOffset = 0)
+        val sessionB = BrainExerciseEngine.generateSession(today = date, roundOffset = 0)
+        val nextRound = BrainExerciseEngine.generateSession(today = date, roundOffset = 1)
+
+        assertEquals(4, sessionA.size)
+        assertEquals(sessionA, sessionB)
+        assertTrue(sessionA[0] is BrainExerciseEngine.CognitiveExercise.MultipleChoice)
+        assertTrue(sessionA[1] is BrainExerciseEngine.CognitiveExercise.MultipleChoice)
+        val order = sessionA[2] as BrainExerciseEngine.CognitiveExercise.NumberOrder
+        assertEquals(4, order.sortedNumbers.size)
+        assertEquals(order.displayNumbers.sorted(), order.sortedNumbers)
+
+        val pairs = sessionA[3] as BrainExerciseEngine.CognitiveExercise.MemoryPairs
+        assertEquals(6, pairs.cards.size)
+        assertEquals(3, pairs.cards.map { it.pairId }.distinct().size)
+        assertTrue(nextRound[2] != sessionA[2])
+    }
 }

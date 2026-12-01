@@ -31,6 +31,7 @@ class MiDiaConfigStore(private val context: Context) {
         val FAVORITE_IDS = stringSetPreferencesKey("favorite_memory_ids")
         val LAST_NOTE_JSON = stringPreferencesKey("last_caregiver_note_json")
         val LAST_TG_UPDATE_ID = longPreferencesKey("last_tg_update_id")
+        val BRAIN_DONE_EPOCH_DAYS = stringSetPreferencesKey("brain_done_epoch_days")
     }
 
     val configFlow: Flow<MiDiaConfig> = context.miDiaDataStore.data.map { prefs ->
@@ -50,6 +51,24 @@ class MiDiaConfigStore(private val context: Context) {
         val raw = prefs[Keys.LAST_NOTE_JSON]
         if (raw.isNullOrBlank()) null
         else runCatching { json.decodeFromString<CaregiverNote>(raw) }.getOrNull()
+    }
+
+    val brainDoneEpochDaysFlow: Flow<Set<Long>> = context.miDiaDataStore.data.map { prefs ->
+        (prefs[Keys.BRAIN_DONE_EPOCH_DAYS] ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    suspend fun markBrainExerciseDone(epochDay: Long): Boolean {
+        var newlyCompletedToday = false
+        context.miDiaDataStore.edit { prefs ->
+            val current = (prefs[Keys.BRAIN_DONE_EPOCH_DAYS] ?: emptySet()).toMutableSet()
+            val key = epochDay.toString()
+            if (!current.contains(key)) {
+                current.add(key)
+                newlyCompletedToday = true
+            }
+            prefs[Keys.BRAIN_DONE_EPOCH_DAYS] = current
+        }
+        return newlyCompletedToday
     }
 
     suspend fun getConfig(): MiDiaConfig = configFlow.first()

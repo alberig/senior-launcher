@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seniorlauncher.midia.ui.MiDiaViewModel
 import com.seniorlauncher.midia.ui.screens.CaregiverSettingsScreen
 import com.seniorlauncher.midia.ui.screens.HoyScreen
+import com.seniorlauncher.midia.ui.screens.JuegoMentalScreen
 import com.seniorlauncher.midia.ui.screens.NoticiasScreen
 import com.seniorlauncher.midia.ui.screens.PhotoFrameScreen
 import com.seniorlauncher.midia.ui.screens.RadioScreen
@@ -49,7 +51,8 @@ import com.seniorlauncher.midia.ui.theme.MiDiaTheme
 
 private enum class MiDiaTab(val label: String, val icon: ImageVector) {
     HOY("Hoy", Icons.Default.WbSunny),
-    RECUERDOS("Recuerdos", Icons.Default.PhotoLibrary),
+    RECUERDOS("Fotos", Icons.Default.PhotoLibrary),
+    JUEGO("Juego", Icons.Default.Psychology),
     NOTICIAS("Noticias", Icons.Default.Newspaper),
     RADIO("Radio", Icons.Default.Radio)
 }
@@ -74,6 +77,8 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val lastNote by viewModel.lastNote.collectAsStateWithLifecycle()
+    val brainDoneEpochDays by viewModel.brainDoneEpochDays.collectAsStateWithLifecycle()
+    val isBrainDoneToday = brainDoneEpochDays.contains(java.time.LocalDate.now().toEpochDay())
     val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
     val isRadioPlaying by viewModel.isRadioPlaying.collectAsStateWithLifecycle()
     val isRadioBuffering by viewModel.isRadioBuffering.collectAsStateWithLifecycle()
@@ -156,7 +161,8 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                                     label = {
                                         Text(
                                             text = tab.label,
-                                            fontSize = 14.sp,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                         )
                                     }
@@ -176,10 +182,12 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                                 config = config,
                                 lastNote = lastNote,
                                 isSpeaking = isSpeaking,
+                                isBrainDoneToday = isBrainDoneToday,
                                 onSpeakDay = { viewModel.speakFullDay() },
                                 onSpeakText = { viewModel.speakText(it) },
                                 onAcknowledgeNote = { viewModel.acknowledgeNote() },
                                 onRevealProverb = { viewModel.revealProverb() },
+                                onOpenBrainGame = { currentTab = MiDiaTab.JUEGO },
                                 onOpenMemories = { currentTab = MiDiaTab.RECUERDOS },
                                 onOpenPhotoFrame = { showPhotoFrame = true },
                                 onOpenCaregiverSettings = { showCaregiverSettings = true },
@@ -193,6 +201,13 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                                 onToggleFavorite = { viewModel.toggleMemoryFavorite(it) },
                                 onOpenPhotoFrame = { showPhotoFrame = true },
                                 onOpenSettings = { showCaregiverSettings = true }
+                            )
+                            MiDiaTab.JUEGO -> JuegoMentalScreen(
+                                seniorName = config.seniorName,
+                                brainDoneEpochDays = brainDoneEpochDays,
+                                onSpeakText = { viewModel.speakText(it) },
+                                onCompletedDailySession = { viewModel.markBrainExerciseCompletedToday() },
+                                onBackToToday = { currentTab = MiDiaTab.HOY }
                             )
                             MiDiaTab.NOTICIAS -> NoticiasScreen(
                                 headlines = uiState.headlines,
