@@ -31,6 +31,59 @@ data class CaregiverNote(
 )
 
 @Serializable
+enum class MedicationTimeSlot(val label: String, val emoji: String, val startHour: Int) {
+    MORNING("Mañana", "🌅", 6),
+    MIDDAY("Mediodía", "☀️", 12),
+    EVENING("Tarde / Noche", "🌙", 17)
+}
+
+@Serializable
+enum class MedicationFrequency(val label: String) {
+    DAILY("Todos los días"),
+    WEEKLY("Una vez por semana"),
+    BIWEEKLY("Cada 15 días")
+}
+
+@Serializable
+data class MedicationItem(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val name: String,
+    val instructions: String = "",
+    val timeSlot: MedicationTimeSlot = MedicationTimeSlot.MORNING,
+    val frequency: MedicationFrequency = MedicationFrequency.DAILY,
+    val dayOfWeek: Int = 1, // 1 = Lunes .. 7 = Domingo
+    val anchorEpochDay: Long = 0L, // Día de referencia para frecuencia quincenal (cada 14 días)
+    val enabled: Boolean = true
+)
+
+@Serializable
+data class MedicationIntakeRecord(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val medicationId: String,
+    val medicationName: String,
+    val timeSlotLabel: String,
+    val epochDay: Long,
+    val takenAtMillis: Long
+)
+
+fun defaultMedications(): List<MedicationItem> = listOf(
+    MedicationItem(
+        id = "med_morning",
+        name = "Pastillas de la mañana",
+        instructions = "Con el desayuno",
+        timeSlot = MedicationTimeSlot.MORNING,
+        frequency = MedicationFrequency.DAILY
+    ),
+    MedicationItem(
+        id = "med_evening",
+        name = "Pastillas de la tarde/noche",
+        instructions = "Con la merienda o la cena",
+        timeSlot = MedicationTimeSlot.EVENING,
+        frequency = MedicationFrequency.DAILY
+    )
+)
+
+@Serializable
 data class MiDiaConfig(
     val seniorName: String = "Isabel",
     val darkTheme: Boolean = false,
@@ -63,6 +116,8 @@ data class MiDiaConfig(
     val caregiverDisplayName: String = "Tu familia",
     // Radio
     val radioStations: List<RadioStation> = defaultRadioStations(),
+    // Pastillas / Medicación
+    val medications: List<MedicationItem> = defaultMedications(),
     // Marco de fotos al cargar
     val autoPhotoFrameOnCharge: Boolean = true,
     val photoFrameIntervalSeconds: Int = 15

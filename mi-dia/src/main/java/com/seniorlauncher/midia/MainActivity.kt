@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.seniorlauncher.midia.domain.MedicationEngine
 import com.seniorlauncher.midia.ui.MiDiaViewModel
 import com.seniorlauncher.midia.ui.screens.CaregiverSettingsScreen
 import com.seniorlauncher.midia.ui.screens.HoyScreen
@@ -78,7 +79,12 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val lastNote by viewModel.lastNote.collectAsStateWithLifecycle()
     val brainDoneEpochDays by viewModel.brainDoneEpochDays.collectAsStateWithLifecycle()
+    val medicationHistory by viewModel.medicationHistory.collectAsStateWithLifecycle()
     val isBrainDoneToday = brainDoneEpochDays.contains(java.time.LocalDate.now().toEpochDay())
+    val todayMedications = MedicationEngine.getTodayMedications(
+        medications = config.medications,
+        history = medicationHistory
+    )
     val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
     val isRadioPlaying by viewModel.isRadioPlaying.collectAsStateWithLifecycle()
     val isRadioBuffering by viewModel.isRadioBuffering.collectAsStateWithLifecycle()
@@ -136,6 +142,9 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                         CaregiverSettingsScreen(
                             initialConfig = config,
                             configStore = viewModel.configStore,
+                            medicationHistory = medicationHistory,
+                            onSendMedHistoryTelegram = { cfg -> viewModel.sendMedicationHistoryToTelegram(cfg) },
+                            onClearMedHistory = { viewModel.clearMedicationHistory() },
                             onSave = { viewModel.saveConfig(it) },
                             onBack = { showCaregiverSettings = false }
                         )
@@ -181,11 +190,14 @@ private fun MiDiaRoot(viewModel: MiDiaViewModel) {
                                 uiState = uiState,
                                 config = config,
                                 lastNote = lastNote,
+                                todayMedications = todayMedications,
                                 isSpeaking = isSpeaking,
                                 isBrainDoneToday = isBrainDoneToday,
                                 onSpeakDay = { viewModel.speakFullDay() },
                                 onSpeakText = { viewModel.speakText(it) },
                                 onAcknowledgeNote = { viewModel.acknowledgeNote() },
+                                onMarkMedicationTaken = { viewModel.markMedicationTaken(it) },
+                                onUndoMedicationTaken = { viewModel.undoMedicationTaken(it) },
                                 onRevealProverb = { viewModel.revealProverb() },
                                 onOpenBrainGame = { currentTab = MiDiaTab.JUEGO },
                                 onOpenMemories = { currentTab = MiDiaTab.RECUERDOS },

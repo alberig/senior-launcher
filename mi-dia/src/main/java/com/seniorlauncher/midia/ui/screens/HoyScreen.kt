@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PhotoSizeSelectActual
 import androidx.compose.material.icons.filled.Psychology
@@ -41,7 +42,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,10 +61,14 @@ import coil.request.ImageRequest
 import com.seniorlauncher.midia.data.model.CaregiverNote
 import com.seniorlauncher.midia.data.model.GrandchildLocationType
 import com.seniorlauncher.midia.data.model.GrandchildStatus
+import com.seniorlauncher.midia.data.model.MedicationFrequency
+import com.seniorlauncher.midia.data.model.MedicationItem
 import com.seniorlauncher.midia.data.model.MiDiaConfig
 import com.seniorlauncher.midia.data.model.UpcomingBirthday
 import com.seniorlauncher.midia.data.model.WeatherIconType
 import com.seniorlauncher.midia.data.model.WeatherSummary
+import com.seniorlauncher.midia.domain.MedicationEngine
+import com.seniorlauncher.midia.domain.TodayMedicationStatus
 import com.seniorlauncher.midia.ui.MiDiaUiState
 import com.seniorlauncher.midia.ui.theme.LocalMiDiaColors
 import com.seniorlauncher.midia.ui.theme.MiDiaPalette
@@ -75,11 +82,14 @@ fun HoyScreen(
     uiState: MiDiaUiState,
     config: MiDiaConfig,
     lastNote: CaregiverNote?,
+    todayMedications: List<TodayMedicationStatus>,
     isSpeaking: Boolean,
     isBrainDoneToday: Boolean,
     onSpeakDay: () -> Unit,
     onSpeakText: (String) -> Unit,
     onAcknowledgeNote: () -> Unit,
+    onMarkMedicationTaken: (MedicationItem) -> Unit,
+    onUndoMedicationTaken: (MedicationItem) -> Unit,
     onRevealProverb: () -> Unit,
     onOpenBrainGame: () -> Unit,
     onOpenMemories: () -> Unit,
@@ -187,6 +197,17 @@ fun HoyScreen(
                     note = lastNote,
                     onSpeak = { onSpeakText("Mensaje de ${lastNote.author}: ${lastNote.text}") },
                     onAcknowledge = onAcknowledgeNote
+                )
+            }
+        }
+
+        // 3b. Recordatorio de pastillas de hoy (mañana, tarde/noche, semanales y quincenales)
+        if (todayMedications.isNotEmpty()) {
+            item {
+                MedicationsReminderCard(
+                    medications = todayMedications,
+                    onMarkTaken = onMarkMedicationTaken,
+                    onUndoTaken = onUndoMedicationTaken
                 )
             }
         }
@@ -455,6 +476,161 @@ fun HoyScreen(
                     color = extra.secondaryText,
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicationsReminderCard(
+    medications: List<TodayMedicationStatus>,
+    onMarkTaken: (MedicationItem) -> Unit,
+    onUndoTaken: (MedicationItem) -> Unit
+) {
+    val extra = LocalMiDiaColors.current
+    val pending = medications.filterNot { it.isTaken }
+    val taken = medications.filter { it.isTaken }
+    val allTaken = pending.isEmpty()
+
+    val tealPrimary = Color(0xFF0F766E)
+    val tealSoft = Color(0xFFF0FDFA)
+    val tealDarkText = Color(0xFF134E4A)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (extra.isDark) MiDiaPalette.DarkCard
+            else if (allTaken) MiDiaPalette.MomGreenSoft else tealSoft
+        ),
+        border = BorderStroke(
+            width = if (allTaken) 2.dp else 2.5.dp,
+            color = if (allTaken) MiDiaPalette.MomGreen else tealPrimary
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (allTaken) Icons.Default.CheckCircle else Icons.Default.Medication,
+                    contentDescription = null,
+                    tint = if (allTaken) MiDiaPalette.MomGreen else tealPrimary,
+                    modifier = Modifier.size(34.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = if (allTaken) "Pastillas de hoy tomadas" else "Recordatorio de pastillas",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = if (extra.isDark) {
+                        if (allTaken) Color(0xFF86EFAC) else Color(0xFF5EEAD4)
+                    } else {
+                        if (allTaken) MiDiaPalette.MomGreenDarkText else tealDarkText
+                    }
+                )
+            }
+
+            if (pending.isNotEmpty()) {
+                pending.forEach { medStatus ->
+                    val med = medStatus.item
+                    val specialBadge = when (med.frequency) {
+                        MedicationFrequency.WEEKLY -> "⭐ Toca hoy · 1 vez por semana"
+                        MedicationFrequency.BIWEEKLY -> "⭐ Toca hoy · Cada 15 días"
+                        MedicationFrequency.DAILY -> null
+                    }
+                    Surface(
+                        color = if (extra.isDark) Color(0xFF202026) else Color.White,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.5.dp, if (specialBadge != null) MiDiaPalette.AmberPrimary else extra.cardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${med.timeSlot.emoji} ${med.timeSlot.label}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (extra.isDark) Color(0xFF5EEAD4) else tealPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            if (specialBadge != null) {
+                                Surface(
+                                    color = if (extra.isDark) Color(0xFF78350F) else MiDiaPalette.AmberSoft,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = specialBadge,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = med.name,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (med.instructions.isNotBlank()) {
+                                Text(
+                                    text = med.instructions,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = extra.secondaryText
+                                )
+                            }
+
+                            Button(
+                                onClick = { onMarkTaken(med) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(60.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MiDiaPalette.MomGreen,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(26.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Ya me las he tomado", style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (taken.isNotEmpty()) {
+                taken.forEach { medStatus ->
+                    val rec = medStatus.takenRecord ?: return@forEach
+                    val hour = MedicationEngine.formatTakenTime(rec.takenAtMillis)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "✅ ${medStatus.item.name} · $hour",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { onUndoTaken(medStatus.item) }) {
+                            Text("Deshacer", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
             }
         }
     }

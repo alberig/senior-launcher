@@ -86,6 +86,7 @@ class DailySpeechNarrator(context: Context) {
         weather: WeatherSummary?,
         grandchild: GrandchildStatus?,
         note: CaregiverNote?,
+        pendingMedications: List<TodayMedicationStatus>,
         birthdays: List<UpcomingBirthday>,
         headlines: List<NewsHeadline>,
         proverb: DailyProverb
@@ -93,6 +94,11 @@ class DailySpeechNarrator(context: Context) {
         append(period.greeting).append(" ")
         append("Hoy es ").append(period.fullDateLabel).append(". ")
         append(period.specialPeriodTitle).append(". ").append(period.specialPeriodDetail).append(" ")
+
+        if (pendingMedications.isNotEmpty()) {
+            val names = pendingMedications.joinToString(", ") { it.item.name }
+            append("Recuerda tus pastillas de hoy: ").append(names).append(". ")
+        }
 
         if (weather != null) {
             append("En ").append(weather.cityName)

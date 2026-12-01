@@ -7,6 +7,8 @@ import com.seniorlauncher.midia.MiDiaApp
 import com.seniorlauncher.midia.data.model.CaregiverNote
 import com.seniorlauncher.midia.data.model.DailyProverb
 import com.seniorlauncher.midia.data.model.GrandchildStatus
+import com.seniorlauncher.midia.data.model.MedicationIntakeRecord
+import com.seniorlauncher.midia.data.model.MedicationItem
 import com.seniorlauncher.midia.data.model.MemoryItem
 import com.seniorlauncher.midia.data.model.MiDiaConfig
 import com.seniorlauncher.midia.data.model.NewsHeadline
@@ -17,6 +19,7 @@ import com.seniorlauncher.midia.data.model.WeatherSummary
 import com.seniorlauncher.midia.domain.DailyProverbProvider
 import com.seniorlauncher.midia.domain.GrandchildCalendarService
 import com.seniorlauncher.midia.domain.ImmichRepository
+import com.seniorlauncher.midia.domain.MedicationEngine
 import com.seniorlauncher.midia.domain.NewsRssService
 import com.seniorlauncher.midia.domain.SeasonAndPeriodEngine
 import com.seniorlauncher.midia.domain.TelegramNoteService
@@ -73,6 +76,12 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
         initialValue = emptySet()
+    )
+
+    val medicationHistory: StateFlow<List<MedicationIntakeRecord>> = configStore.medicationHistoryFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList()
     )
 
     val isSpeaking: StateFlow<Boolean> = speechNarrator.isSpeaking
@@ -153,11 +162,16 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
             radioPlayer.stop()
         }
         val state = _uiState.value
+        val pendingMeds = MedicationEngine.getTodayMedications(
+            medications = config.value.medications,
+            history = medicationHistory.value
+        ).filterNot { it.isTaken }
         val script = speechNarrator.buildFullDayBriefing(
             period = state.period,
             weather = state.weather,
             grandchild = state.grandchildStatus,
             note = lastNote.value,
+            pendingMedications = pendingMeds,
             birthdays = state.upcomingBirthdays,
             headlines = state.headlines,
             proverb = state.proverb
@@ -234,5 +248,48 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+    }
+
+    fun markMedicationTaken(item: MedicationItem) {
+        viewModelScope.launch {
+            val nowMillis = System.currentTimeMillis()
+            val todayEpoch = java.time.LocalDate.now().toEpochDay()
+            val record = MedicationIntakeRecord(
+                medicationId = item.id,
+                medicationName = item.name,
+                timeSlotLabel = item.timeSlot.label,
+                epochDay = todayEpoch,
+                takenAtMillis = nowMillis
+            )
+            configStore.recordMedicationTaken(record)
+            val cfg = configStore.getConfig()
+            val name = cfg.seniorName.ifBlank { "Tu madre" }
+            val hourStr = MedicationEngine.formatTakenTime(nowMillis)
+            TelegramNoteService.sendCaregiverMessage(
+                cfg,
+                "💊 $name ha marcado como tomada: ${item.name} (${item.timeSlot.label}) a las $hourStr."
+            )
+        }
+    }
+
+    fun undoMedicationTaken(item: MedicationItem) {
+        viewModelScope.launch {
+            val todayEpoch = java.time.LocalDate.now().toEpochDay()
+            configStore.undoMedicationTaken(item.id, todayEpoch)
+        }
+    }
+
+    fun clearMedicationHistory() {
+        viewModelScope.launch {
+            configStore.clearMedicationHistory()
+        }
+    }
+
+    suspend fun sendMedicationHistoryToTelegram(cfg: MiDiaConfig): Boolean {
+        val summary = MedicationEngine.buildHistoryTelegramSummary(
+            seniorName = cfg.seniorName,
+            history = medicationHistory.value
+        )
+        return TelegramNoteService.sendCaregiverMessage(cfg, summary)
     }
 }

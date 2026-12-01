@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.seniorlauncher.midia.data.model.CaregiverNote
+import com.seniorlauncher.midia.data.model.MedicationIntakeRecord
 import com.seniorlauncher.midia.data.model.MiDiaConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,7 @@ class MiDiaConfigStore(private val context: Context) {
         val LAST_NOTE_JSON = stringPreferencesKey("last_caregiver_note_json")
         val LAST_TG_UPDATE_ID = longPreferencesKey("last_tg_update_id")
         val BRAIN_DONE_EPOCH_DAYS = stringSetPreferencesKey("brain_done_epoch_days")
+        val MEDICATION_HISTORY_JSON = stringPreferencesKey("medication_history_json")
     }
 
     val configFlow: Flow<MiDiaConfig> = context.miDiaDataStore.data.map { prefs ->
@@ -55,6 +57,44 @@ class MiDiaConfigStore(private val context: Context) {
 
     val brainDoneEpochDaysFlow: Flow<Set<Long>> = context.miDiaDataStore.data.map { prefs ->
         (prefs[Keys.BRAIN_DONE_EPOCH_DAYS] ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    val medicationHistoryFlow: Flow<List<MedicationIntakeRecord>> = context.miDiaDataStore.data.map { prefs ->
+        val raw = prefs[Keys.MEDICATION_HISTORY_JSON]
+        if (raw.isNullOrBlank()) emptyList()
+        else runCatching { json.decodeFromString<List<MedicationIntakeRecord>>(raw) }.getOrElse { emptyList() }
+    }
+
+    suspend fun recordMedicationTaken(record: MedicationIntakeRecord) {
+        context.miDiaDataStore.edit { prefs ->
+            val current = prefs[Keys.MEDICATION_HISTORY_JSON]?.let {
+                runCatching { json.decodeFromString<List<MedicationIntakeRecord>>(it) }.getOrNull()
+            } ?: emptyList()
+            // Evitar duplicado para el mismo medicamento el mismo día
+            val filtered = current.filterNot {
+                it.medicationId == record.medicationId && it.epochDay == record.epochDay
+            }
+            val updated = (listOf(record) + filtered).take(400)
+            prefs[Keys.MEDICATION_HISTORY_JSON] = json.encodeToString(updated)
+        }
+    }
+
+    suspend fun undoMedicationTaken(medicationId: String, epochDay: Long) {
+        context.miDiaDataStore.edit { prefs ->
+            val current = prefs[Keys.MEDICATION_HISTORY_JSON]?.let {
+                runCatching { json.decodeFromString<List<MedicationIntakeRecord>>(it) }.getOrNull()
+            } ?: emptyList()
+            val updated = current.filterNot {
+                it.medicationId == medicationId && it.epochDay == epochDay
+            }
+            prefs[Keys.MEDICATION_HISTORY_JSON] = json.encodeToString(updated)
+        }
+    }
+
+    suspend fun clearMedicationHistory() {
+        context.miDiaDataStore.edit { prefs ->
+            prefs[Keys.MEDICATION_HISTORY_JSON] = "[]"
+        }
     }
 
     suspend fun markBrainExerciseDone(epochDay: Long): Boolean {

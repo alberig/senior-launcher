@@ -1,7 +1,12 @@
 package com.seniorlauncher.midia.domain
 
 import com.seniorlauncher.midia.data.model.FamilyBirthday
+import com.seniorlauncher.midia.data.model.MedicationFrequency
+import com.seniorlauncher.midia.data.model.MedicationIntakeRecord
+import com.seniorlauncher.midia.data.model.MedicationItem
+import com.seniorlauncher.midia.data.model.MedicationTimeSlot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -97,5 +102,58 @@ class MiDiaDomainTest {
         assertEquals(6, pairs.cards.size)
         assertEquals(3, pairs.cards.map { it.pairId }.distinct().size)
         assertTrue(nextRound[2] != sessionA[2])
+    }
+
+    @Test
+    fun testMedicationScheduleDailyWeeklyBiweeklyAndHistory() {
+        val tuesday = LocalDate.of(2026, 12, 1) // Martes (ISO dayOfWeek = 2)
+        val dailyMed = MedicationItem(
+            id = "m1",
+            name = "Mañana",
+            timeSlot = MedicationTimeSlot.MORNING,
+            frequency = MedicationFrequency.DAILY
+        )
+        val weeklyTue = MedicationItem(
+            id = "m2",
+            name = "Semanal Martes",
+            timeSlot = MedicationTimeSlot.MIDDAY,
+            frequency = MedicationFrequency.WEEKLY,
+            dayOfWeek = 2
+        )
+        val biweeklyAnchor = MedicationEngine.computeBiweeklyAnchorEpochDay(2, startsNextWeek = false, today = tuesday)
+        val biweeklyMed = MedicationItem(
+            id = "m3",
+            name = "Quincenal",
+            timeSlot = MedicationTimeSlot.EVENING,
+            frequency = MedicationFrequency.BIWEEKLY,
+            dayOfWeek = 2,
+            anchorEpochDay = biweeklyAnchor
+        )
+
+        assertTrue(MedicationEngine.isDueOn(dailyMed, tuesday))
+        assertTrue(MedicationEngine.isDueOn(weeklyTue, tuesday))
+        assertFalse(MedicationEngine.isDueOn(weeklyTue, tuesday.plusDays(1)))
+        assertTrue(MedicationEngine.isDueOn(biweeklyMed, tuesday))
+        assertFalse(MedicationEngine.isDueOn(biweeklyMed, tuesday.plusWeeks(1)))
+        assertTrue(MedicationEngine.isDueOn(biweeklyMed, tuesday.plusWeeks(2)))
+
+        val history = listOf(
+            MedicationIntakeRecord(
+                medicationId = "m1",
+                medicationName = "Mañana",
+                timeSlotLabel = "Mañana",
+                epochDay = tuesday.toEpochDay(),
+                takenAtMillis = 1796112000000L
+            )
+        )
+        val statuses = MedicationEngine.getTodayMedications(
+            medications = listOf(dailyMed, weeklyTue, biweeklyMed),
+            history = history,
+            today = tuesday
+        )
+        assertEquals(3, statuses.size)
+        assertTrue(statuses[0].isTaken)
+        assertFalse(statuses[1].isTaken)
+        assertFalse(statuses[2].isTaken)
     }
 }
