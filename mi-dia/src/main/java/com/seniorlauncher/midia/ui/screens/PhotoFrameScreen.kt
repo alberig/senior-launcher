@@ -217,14 +217,10 @@ fun PhotoFrameScreen(
                 if (currentMemory != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = buildString {
-                            append(currentMemory.dateLabel)
-                            if (currentMemory.locationLabel.isNotBlank()) {
-                                append(" · ").append(currentMemory.locationLabel)
-                            }
-                        },
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 17.sp
+                        text = "📸 ${currentMemory.caption.ifBlank { currentMemory.dateLabel }}",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 

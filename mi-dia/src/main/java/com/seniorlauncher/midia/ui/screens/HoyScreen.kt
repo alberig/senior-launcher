@@ -343,6 +343,14 @@ fun HoyScreen(
                                 .clip(RoundedCornerShape(16.dp))
                         )
                         Spacer(modifier = Modifier.height(10.dp))
+                        if (firstMemory.caption.isNotBlank()) {
+                            Text(
+                                text = firstMemory.caption,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
                         Text(
                             text = "Hoy tienes ${uiState.memories.size} recuerdos preparados para ver.",
                             style = MaterialTheme.typography.bodyLarge,

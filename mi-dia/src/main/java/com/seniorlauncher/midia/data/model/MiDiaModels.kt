@@ -171,6 +171,8 @@ data class MemoryItem(
     val thumbnailUrl: String,
     val mediaUrl: String,
     val dateLabel: String,        // Ej: "14 de julio de 2023"
+    val caption: String = "",     // Ej: "Bruno y Javi en Blanes. Verano 2026"
+    val peopleNames: List<String> = emptyList(),
     val yearsAgo: Int? = null,    // Si coincide con "Tal día como hoy"
     val description: String = "",
     val locationLabel: String = "",

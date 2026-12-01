@@ -228,17 +228,15 @@ fun RecuerdosScreen(
                 }
 
                 Text(
-                    text = item.dateLabel,
+                    text = item.caption.ifBlank { item.dateLabel },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
-                if (item.locationLabel.isNotBlank()) {
-                    Text(
-                        text = "📍 ${item.locationLabel}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = extra.secondaryText
-                    )
-                }
+                Text(
+                    text = item.dateLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
 
                 if (!item.isVideo) {
                     OutlinedButton(
@@ -378,18 +376,21 @@ fun RecuerdosScreen(
 
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
-                        text = item.dateLabel,
-                        style = MaterialTheme.typography.titleLarge,
+                        text = item.caption.ifBlank { item.dateLabel },
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    if (item.locationLabel.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "📍 ${item.locationLabel}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = extra.secondaryText
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = buildString {
+                            append("📅 ").append(item.dateLabel)
+                            if (item.locationLabel.isNotBlank()) {
+                                append(" · 📍 ").append(item.locationLabel)
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = extra.secondaryText
+                    )
                     if (item.description.isNotBlank()) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -626,14 +627,13 @@ private fun FullScreenMemoryDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.dateLabel,
+                        text = item.caption.ifBlank { item.dateLabel },
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Foto ${currentIndex + 1} de $totalCount" +
-                            if (item.locationLabel.isNotBlank()) " · ${item.locationLabel}" else "",
+                        text = "Foto ${currentIndex + 1} de $totalCount · ${item.dateLabel}",
                         color = Color(0xFFCBD5E1),
                         style = MaterialTheme.typography.bodyMedium
                     )

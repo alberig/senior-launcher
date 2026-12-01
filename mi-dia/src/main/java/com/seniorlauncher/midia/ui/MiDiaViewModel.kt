@@ -196,10 +196,10 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
             if (nowFav) {
                 val cfg = configStore.getConfig()
                 val name = cfg.seniorName.ifBlank { "Tu madre" }
-                val locationPart = if (memory.locationLabel.isNotBlank()) " (${memory.locationLabel})" else ""
+                val detail = memory.caption.ifBlank { memory.dateLabel }
                 TelegramNoteService.sendCaregiverMessage(
                     cfg,
-                    "❤️ A $name le ha encantado un recuerdo del ${memory.dateLabel}$locationPart en Mi Día."
+                    "❤️ A $name le ha encantado un recuerdo en Mi Día: $detail"
                 )
             }
         }

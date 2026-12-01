@@ -176,6 +176,7 @@ object ImmichRepository {
             val payload = JSONObject().apply {
                 put("tagIds", JSONArray().put(tagId))
                 put("withExif", true)
+                put("withPeople", true)
                 put("size", 250)
                 put("page", 1)
             }
@@ -229,6 +230,25 @@ object ImmichRepository {
             val locationLabel = listOf(city, country).filter { it.isNotEmpty() }.joinToString(", ")
             val description = exif?.optString("description", "").orEmpty().trim()
 
+            // Personas reconocidas en Immich (caras con nombre)
+            val peopleNames = mutableListOf<String>()
+            val peopleArray = obj.optJSONArray("people")
+            if (peopleArray != null) {
+                for (p in 0 until peopleArray.length()) {
+                    val personObj = peopleArray.optJSONObject(p) ?: continue
+                    val pName = personObj.optString("name", "").trim()
+                    if (pName.isNotEmpty() && !peopleNames.any { it.equals(pName, ignoreCase = true) }) {
+                        peopleNames.add(pName)
+                    }
+                }
+            }
+
+            val caption = buildNaturalCaption(
+                peopleNames = peopleNames,
+                city = city,
+                date = parsedDate
+            )
+
             val thumbUrl = "$baseUrl/api/assets/$id/thumbnail?size=preview"
             val mediaUrl = if (isVideo) {
                 "$baseUrl/api/assets/$id/video/playback"
@@ -243,6 +263,8 @@ object ImmichRepository {
                     thumbnailUrl = thumbUrl,
                     mediaUrl = mediaUrl,
                     dateLabel = dateLabel,
+                    caption = caption,
+                    peopleNames = peopleNames,
                     yearsAgo = yearsAgo,
                     description = description,
                     locationLabel = locationLabel,
@@ -275,6 +297,79 @@ object ImmichRepository {
             picked.add(item)
         }
         return picked
+    }
+
+    /**
+     * Genera una leyenda cálida y natural en español a partir de los metadatos de Immich.
+     * Ejemplos:
+     * - "Bruno y Javi en Blanes. Verano 2026"
+     * - "Bruno e Isabel en Alcorcón. Otoño 2026"
+     * - "Bruno. Primavera 2025"
+     * - "En Cádiz. Verano 2026"
+     */
+    internal fun buildNaturalCaption(
+        peopleNames: List<String>,
+        city: String,
+        date: LocalDate?
+    ): String {
+        val cleanNames = peopleNames.map { it.trim() }.filter { it.isNotEmpty() }
+        val cleanCity = city.trim()
+        val seasonYear = date?.let { buildSeasonAndYear(it) }.orEmpty()
+
+        val whoWhere = when {
+            cleanNames.isNotEmpty() && cleanCity.isNotEmpty() ->
+                "${joinSpanishNames(cleanNames)} en $cleanCity"
+            cleanNames.isNotEmpty() ->
+                joinSpanishNames(cleanNames)
+            cleanCity.isNotEmpty() ->
+                "En $cleanCity"
+            else -> ""
+        }
+
+        return when {
+            whoWhere.isNotEmpty() && seasonYear.isNotEmpty() -> "$whoWhere. $seasonYear"
+            whoWhere.isNotEmpty() -> whoWhere
+            seasonYear.isNotEmpty() -> seasonYear
+            else -> "Recuerdo familiar"
+        }
+    }
+
+    internal fun joinSpanishNames(names: List<String>): String {
+        if (names.isEmpty()) return ""
+        if (names.size == 1) return names.first()
+
+        val display = if (names.size > 6) {
+            val head = names.take(5).joinToString(", ")
+            return "$head y ${names.size - 5} más"
+        } else {
+            names
+        }
+
+        val last = display.last()
+        val lowerLast = last.lowercase(spanishLocale)
+        val useE = (lowerLast.startsWith("i") || lowerLast.startsWith("í") ||
+            lowerLast.startsWith("hi") || lowerLast.startsWith("hí")) &&
+            !lowerLast.startsWith("hie") && !lowerLast.startsWith("hia")
+        val conj = if (useE) " e " else " y "
+
+        return if (display.size == 2) {
+            "${display[0]}$conj${display[1]}"
+        } else {
+            "${display.dropLast(1).joinToString(", ")}$conj$last"
+        }
+    }
+
+    internal fun buildSeasonAndYear(date: LocalDate): String {
+        val m = date.monthValue
+        val d = date.dayOfMonth
+        val season = when {
+            (m == 12 && d >= 21) || (m == 1 && d <= 6) -> "Navidad"
+            (m == 3 && d >= 20) || m == 4 || m == 5 || (m == 6 && d < 21) -> "Primavera"
+            (m == 6 && d >= 21) || m == 7 || m == 8 || (m == 9 && d < 22) -> "Verano"
+            (m == 9 && d >= 22) || m == 10 || m == 11 || (m == 12 && d < 21) -> "Otoño"
+            else -> "Invierno"
+        }
+        return "$season ${date.year}"
     }
 
     private fun parseIsoLocalDate(raw: String): LocalDate? {

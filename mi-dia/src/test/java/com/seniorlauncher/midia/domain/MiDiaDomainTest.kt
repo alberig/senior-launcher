@@ -156,4 +156,40 @@ class MiDiaDomainTest {
         assertFalse(statuses[1].isTaken)
         assertFalse(statuses[2].isTaken)
     }
+
+    @Test
+    fun testImmichNaturalCaptions() {
+        assertEquals(
+            "Bruno y Javi en Blanes. Verano 2026",
+            ImmichRepository.buildNaturalCaption(
+                peopleNames = listOf("Bruno", "Javi"),
+                city = "Blanes",
+                date = LocalDate.of(2026, 8, 9)
+            )
+        )
+        assertEquals(
+            "Bruno e Isabel en Alcorcón. Otoño 2026",
+            ImmichRepository.buildNaturalCaption(
+                peopleNames = listOf("Bruno", "Isabel"),
+                city = "Alcorcón",
+                date = LocalDate.of(2026, 11, 13)
+            )
+        )
+        assertEquals(
+            "Bruno. Navidad 2025",
+            ImmichRepository.buildNaturalCaption(
+                peopleNames = listOf("Bruno"),
+                city = "",
+                date = LocalDate.of(2025, 12, 25)
+            )
+        )
+        assertEquals(
+            "En Cádiz. Verano 2026",
+            ImmichRepository.buildNaturalCaption(
+                peopleNames = emptyList(),
+                city = "Cádiz",
+                date = LocalDate.of(2026, 7, 15)
+            )
+        )
+    }
 }
