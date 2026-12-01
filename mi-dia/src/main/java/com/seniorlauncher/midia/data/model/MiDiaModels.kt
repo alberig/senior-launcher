@@ -41,7 +41,7 @@ data class MiDiaConfig(
     val immichAlbumId: String = "",
     val dailyMemoriesCount: Int = 8,
     // Calendario del nieto
-    val grandchildName: String = "tu nieto",
+    val grandchildName: String = "Bruno",
     val grandchildIcsUrl: String = "",
     val grandchildLocalCalendarName: String = "",
     val momHomeKeywords: String = "mamá, mama, casa, conmigo, abuela",

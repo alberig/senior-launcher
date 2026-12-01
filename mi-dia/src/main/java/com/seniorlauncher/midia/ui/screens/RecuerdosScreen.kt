@@ -1,18 +1,27 @@
 package com.seniorlauncher.midia.ui.screens
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,11 +29,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PhotoSizeSelectActual
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -37,20 +50,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -75,7 +97,17 @@ fun RecuerdosScreen(
     onOpenSettings: () -> Unit
 ) {
     val context = LocalContext.current
+    val activity = context as? Activity
     val extra = LocalMiDiaColors.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    // Permitir girar el móvil libremente a horizontal al ver fotos (incluso si el giro automático está desactivado)
+    DisposableEffect(Unit) {
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
 
     if (memories.isEmpty()) {
         Column(
@@ -100,7 +132,7 @@ fun RecuerdosScreen(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = errorMessage
-                    ?: "Aún no está conectada la galería de Immich. El cuidador puede añadir la dirección de Immich, la API Key y los tags (por ejemplo: mama, recuerdos) en Ajustes.",
+                    ?: "Aún no está conectada la galería de Immich. El cuidador puede añadir la dirección de Immich, la API Key y los tags (por ejemplo: mama) en Ajustes.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = extra.secondaryText,
                 textAlign = TextAlign.Center
@@ -118,10 +150,159 @@ fun RecuerdosScreen(
     }
 
     var currentIndex by rememberSaveable { mutableIntStateOf(0) }
+    var fullScreenOpen by rememberSaveable { mutableStateOf(false) }
+
     val safeIndex = currentIndex.coerceIn(0, memories.lastIndex)
     val item = memories[safeIndex]
     val isFav = favoriteIds.contains(item.id)
 
+    val goPrev = {
+        currentIndex = if (safeIndex > 0) safeIndex - 1 else memories.lastIndex
+    }
+    val goNext = {
+        currentIndex = if (safeIndex < memories.lastIndex) safeIndex + 1 else 0
+    }
+
+    if (fullScreenOpen) {
+        FullScreenMemoryDialog(
+            item = item,
+            currentIndex = safeIndex,
+            totalCount = memories.size,
+            apiKey = config.immichApiKey.trim(),
+            onPrev = goPrev,
+            onNext = goNext,
+            onDismiss = { fullScreenOpen = false }
+        )
+    }
+
+    if (isLandscape) {
+        // Diseño horizontal optimizado: foto grande a la izquierda y controles a la derecha sin scroll
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1.45f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color.Black)
+                    .clickable(enabled = !item.isVideo) { fullScreenOpen = true }
+            ) {
+                MemoryMediaBox(
+                    item = item,
+                    apiKey = config.immichApiKey.trim(),
+                    onOpenFullScreen = { fullScreenOpen = true }
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Foto ${safeIndex + 1} de ${memories.size}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = extra.secondaryText
+                    )
+                    OutlinedButton(
+                        onClick = onOpenPhotoFrame,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(2.dp, MiDiaPalette.AmberPrimary),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.PhotoSizeSelectActual, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Marco")
+                    }
+                }
+
+                Text(
+                    text = item.dateLabel,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                if (item.locationLabel.isNotBlank()) {
+                    Text(
+                        text = "📍 ${item.locationLabel}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = extra.secondaryText
+                    )
+                }
+
+                if (!item.isVideo) {
+                    OutlinedButton(
+                        onClick = { fullScreenOpen = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, MiDiaPalette.DadBlue)
+                    ) {
+                        Icon(Icons.Default.ZoomIn, contentDescription = null, tint = MiDiaPalette.DadBlue)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Ver en grande / Zoom", color = MiDiaPalette.DadBlue)
+                    }
+                }
+
+                Button(
+                    onClick = { onToggleFavorite(item) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isFav) MiDiaPalette.RoseNote else extra.cardBg,
+                        contentColor = if (isFav) Color.White else MiDiaPalette.RoseNote
+                    ),
+                    border = BorderStroke(2.dp, MiDiaPalette.RoseNote)
+                ) {
+                    Icon(if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isFav) "¡Te encanta!" else "Me encanta ❤️")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = goPrev,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(58.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.DadBlue)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Anterior")
+                    }
+                    Button(
+                        onClick = goNext,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(58.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.MomGreen)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Siguiente")
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // Diseño vertical clásico
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,7 +310,6 @@ fun RecuerdosScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Cabecera con contador y botón Marco de Fotos
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -157,7 +337,6 @@ fun RecuerdosScreen(
             }
         }
 
-        // Insignia "Tal día como hoy"
         if (item.isOnThisDay && item.yearsAgo != null) {
             Surface(
                 color = MiDiaPalette.AmberPrimary,
@@ -174,7 +353,7 @@ fun RecuerdosScreen(
             }
         }
 
-        // Tarjeta multimedia (Foto o Vídeo de Immich)
+        // Tarjeta multimedia (tocar foto abre pantalla completa con zoom)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -188,49 +367,13 @@ fun RecuerdosScreen(
                         .height(360.dp)
                         .background(Color.Black)
                         .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .clickable(enabled = !item.isVideo) { fullScreenOpen = true }
                 ) {
-                    if (item.isVideo) {
-                        ImmichVideoPlayer(
-                            videoUrl = item.mediaUrl,
-                            apiKey = config.immichApiKey.trim(),
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
-                                .data(item.mediaUrl)
-                                .addHeader("x-api-key", config.immichApiKey.trim())
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = item.dateLabel,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-
-                    if (item.isVideo) {
-                        Surface(
-                            color = Color.Black.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.Videocam,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Vídeo", color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
+                    MemoryMediaBox(
+                        item = item,
+                        apiKey = config.immichApiKey.trim(),
+                        onOpenFullScreen = { fullScreenOpen = true }
+                    )
                 }
 
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -258,7 +401,6 @@ fun RecuerdosScreen(
             }
         }
 
-        // Botón "Me encanta"
         Button(
             onClick = { onToggleFavorite(item) },
             modifier = Modifier
@@ -283,15 +425,12 @@ fun RecuerdosScreen(
             )
         }
 
-        // Botones gigantes Anterior / Siguiente
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Button(
-                onClick = {
-                    currentIndex = if (safeIndex > 0) safeIndex - 1 else memories.lastIndex
-                },
+                onClick = goPrev,
                 modifier = Modifier
                     .weight(1f)
                     .height(68.dp),
@@ -306,9 +445,7 @@ fun RecuerdosScreen(
                 Text("Anterior", style = MaterialTheme.typography.labelLarge)
             }
             Button(
-                onClick = {
-                    currentIndex = if (safeIndex < memories.lastIndex) safeIndex + 1 else 0
-                },
+                onClick = goNext,
                 modifier = Modifier
                     .weight(1f)
                     .height(68.dp),
@@ -321,6 +458,301 @@ fun RecuerdosScreen(
                 Text("Siguiente", style = MaterialTheme.typography.labelLarge)
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(26.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoryMediaBox(
+    item: MemoryItem,
+    apiKey: String,
+    onOpenFullScreen: () -> Unit
+) {
+    val context = LocalContext.current
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (item.isVideo) {
+            ImmichVideoPlayer(
+                videoUrl = item.mediaUrl,
+                apiKey = apiKey,
+                modifier = Modifier.fillMaxSize()
+            )
+            Surface(
+                color = Color.Black.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Videocam, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Vídeo", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        } else {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(item.mediaUrl)
+                    .addHeader("x-api-key", apiKey)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = item.dateLabel,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+            Surface(
+                color = Color.Black.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .clickable { onOpenFullScreen() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.ZoomIn, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Toca para agrandar", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Visor a pantalla completa con zoom por pellizco (2 dedos), doble toque,
+ * botones grandes de Acercar / Alejar y botón Girar para ver en horizontal cómodamente.
+ */
+@Composable
+private fun FullScreenMemoryDialog(
+    item: MemoryItem,
+    currentIndex: Int,
+    totalCount: Int,
+    apiKey: String,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val isCurrentlyLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    var scale by remember(item.id) { mutableFloatStateOf(1f) }
+    var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .systemBarsPadding()
+        ) {
+            // Imagen interactiva: pellizco + arrastre + doble toque
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .pointerInput(item.id) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val newScale = (scale * zoom).coerceIn(1f, 4.5f)
+                            scale = newScale
+                            if (newScale > 1.05f) {
+                                val maxX = (size.width * (newScale - 1f)) / 2f
+                                val maxY = (size.height * (newScale - 1f)) / 2f
+                                val nextX = (offset.x + pan.x).coerceIn(-maxX, maxX)
+                                val nextY = (offset.y + pan.y).coerceIn(-maxY, maxY)
+                                offset = Offset(nextX, nextY)
+                            } else {
+                                offset = Offset.Zero
+                            }
+                        }
+                    }
+                    .pointerInput(item.id) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1.2f) {
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    scale = 2.4f
+                                    offset = Offset.Zero
+                                }
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(item.mediaUrl)
+                        .addHeader("x-api-key", apiKey)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = item.dateLabel,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        }
+                )
+            }
+
+            // Barra superior: contador, Girar y Cerrar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.dateLabel,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Foto ${currentIndex + 1} de $totalCount" +
+                            if (item.locationLabel.isNotBlank()) " · ${item.locationLabel}" else "",
+                        color = Color(0xFFCBD5E1),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        activity?.requestedOrientation = if (isCurrentlyLandscape) {
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                        } else {
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, Color.White),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Default.ScreenRotation, contentDescription = "Girar", tint = Color.White)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Girar", color = Color.White)
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Button(
+                    onClick = {
+                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFB91C1C),
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Cerrar")
+                }
+            }
+
+            // Barra inferior: Anterior, Zoom -, Zoom +, Siguiente
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onPrev,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.DadBlue),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Anterior")
+                }
+
+                Button(
+                    onClick = {
+                        val next = (scale - 0.6f).coerceAtLeast(1f)
+                        scale = next
+                        if (next <= 1.05f) offset = Offset.Zero
+                    },
+                    enabled = scale > 1.05f,
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF334155),
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.Default.ZoomOut, contentDescription = "Alejar")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Alejar")
+                }
+
+                Button(
+                    onClick = {
+                        scale = (scale + 0.7f).coerceAtMost(4.5f)
+                    },
+                    enabled = scale < 4.4f,
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MiDiaPalette.AmberPrimary,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.Default.ZoomIn, contentDescription = "Acercar")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Acercar")
+                }
+
+                Button(
+                    onClick = onNext,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MiDiaPalette.MomGreen),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Siguiente")
+                }
             }
         }
     }

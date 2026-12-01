@@ -44,7 +44,7 @@ object GrandchildCalendarService {
         config: MiDiaConfig,
         today: LocalDate = LocalDate.now()
     ): GrandchildStatus = withContext(Dispatchers.IO) {
-        val childName = config.grandchildName.trim().ifEmpty { "tu nieto" }
+        val childName = config.grandchildName.trim().ifEmpty { "Bruno" }
         val icsUrl = config.grandchildIcsUrl.trim()
         val localCalName = config.grandchildLocalCalendarName.trim()
 

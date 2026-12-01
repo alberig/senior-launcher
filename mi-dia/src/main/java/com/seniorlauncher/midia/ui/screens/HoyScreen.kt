@@ -191,10 +191,13 @@ fun HoyScreen(
             }
         }
 
-        // 4. ¿Dónde está su nieto hoy?
+        // 4. ¿Dónde está Bruno hoy?
         uiState.grandchildStatus?.let { status ->
             item {
-                GrandchildLocationCard(status = status)
+                GrandchildLocationCard(
+                    childName = config.grandchildName.trim().ifEmpty { "Bruno" },
+                    status = status
+                )
             }
         }
 
@@ -544,7 +547,10 @@ private fun CaregiverNoteCard(
 }
 
 @Composable
-private fun GrandchildLocationCard(status: GrandchildStatus) {
+private fun GrandchildLocationCard(
+    childName: String,
+    status: GrandchildStatus
+) {
     val extra = LocalMiDiaColors.current
     val (bg, border, titleColor) = when (status.todayType) {
         GrandchildLocationType.WITH_MOM -> Triple(
@@ -571,6 +577,15 @@ private fun GrandchildLocationCard(status: GrandchildStatus) {
         border = BorderStroke(2.dp, border)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
+            if (status.todayType != GrandchildLocationType.NOT_CONFIGURED) {
+                Text(
+                    text = "¿Dónde está $childName hoy?",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = extra.secondaryText
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.ChildCare,

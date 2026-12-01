@@ -1,7 +1,10 @@
 package com.seniorlauncher.midia.ui.screens
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.view.WindowManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,12 +65,15 @@ fun PhotoFrameScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    // Mantener pantalla encendida mientras esté en modo Marco de Fotos
+    // Mantener pantalla encendida y permitir giro automático a horizontal en modo Marco de Fotos
     DisposableEffect(Unit) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
@@ -118,7 +124,7 @@ fun PhotoFrameScreen(
                         .crossfade(800)
                         .build(),
                     contentDescription = currentMemory.dateLabel,
-                    contentScale = ContentScale.Crop,
+                    contentScale = if (isLandscape) ContentScale.Fit else ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             }
