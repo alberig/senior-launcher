@@ -1,0 +1,220 @@
+package com.seniorlauncher.midia
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.seniorlauncher.midia.ui.MiDiaViewModel
+import com.seniorlauncher.midia.ui.screens.CaregiverSettingsScreen
+import com.seniorlauncher.midia.ui.screens.HoyScreen
+import com.seniorlauncher.midia.ui.screens.NoticiasScreen
+import com.seniorlauncher.midia.ui.screens.PhotoFrameScreen
+import com.seniorlauncher.midia.ui.screens.RadioScreen
+import com.seniorlauncher.midia.ui.screens.RecuerdosScreen
+import com.seniorlauncher.midia.ui.theme.MiDiaTheme
+
+private enum class MiDiaTab(val label: String, val icon: ImageVector) {
+    HOY("Hoy", Icons.Default.WbSunny),
+    RECUERDOS("Recuerdos", Icons.Default.PhotoLibrary),
+    NOTICIAS("Noticias", Icons.Default.Newspaper),
+    RADIO("Radio", Icons.Default.Radio)
+}
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MiDiaViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MiDiaRoot(viewModel = viewModel)
+        }
+    }
+}
+
+@Composable
+private fun MiDiaRoot(viewModel: MiDiaViewModel) {
+    val context = LocalContext.current
+    val config by viewModel.config.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+    val lastNote by viewModel.lastNote.collectAsStateWithLifecycle()
+    val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
+    val isRadioPlaying by viewModel.isRadioPlaying.collectAsStateWithLifecycle()
+    val isRadioBuffering by viewModel.isRadioBuffering.collectAsStateWithLifecycle()
+    val currentStation by viewModel.currentStation.collectAsStateWithLifecycle()
+    val radioError by viewModel.radioError.collectAsStateWithLifecycle()
+
+    var currentTab by rememberSaveable { mutableStateOf(MiDiaTab.HOY) }
+    var showCaregiverSettings by rememberSaveable { mutableStateOf(false) }
+    var showPhotoFrame by rememberSaveable { mutableStateOf(false) }
+    var wasCharging by rememberSaveable { mutableStateOf<Boolean?>(null) }
+
+    // Detectar cuando se enchufa el cargador para activar automáticamente el Modo Marco de Fotos
+    DisposableEffect(config.autoPhotoFrameOnCharge) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                val isChargingNow = plugged != 0
+                val prev = wasCharging
+                wasCharging = isChargingNow
+                if (config.autoPhotoFrameOnCharge && prev == false && isChargingNow && !showCaregiverSettings) {
+                    showPhotoFrame = true
+                }
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val sticky = context.registerReceiver(receiver, filter)
+        if (wasCharging == null && sticky != null) {
+            val plugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            wasCharging = plugged != 0
+        }
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
+    MiDiaTheme(darkTheme = config.darkTheme) {
+        when {
+            showPhotoFrame -> {
+                PhotoFrameScreen(
+                    memories = uiState.memories,
+                    config = config,
+                    period = uiState.period,
+                    weather = uiState.weather,
+                    grandchildStatus = uiState.grandchildStatus,
+                    onExit = { showPhotoFrame = false }
+                )
+            }
+            showCaregiverSettings -> {
+                Scaffold { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        CaregiverSettingsScreen(
+                            initialConfig = config,
+                            configStore = viewModel.configStore,
+                            onSave = { viewModel.saveConfig(it) },
+                            onBack = { showCaregiverSettings = false }
+                        )
+                    }
+                }
+            }
+            else -> {
+                Scaffold(
+                    bottomBar = {
+                        NavigationBar(modifier = Modifier.height(84.dp)) {
+                            MiDiaTab.entries.forEach { tab ->
+                                val selected = currentTab == tab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { currentTab = tab },
+                                    icon = {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.label,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = tab.label,
+                                            fontSize = 14.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        when (currentTab) {
+                            MiDiaTab.HOY -> HoyScreen(
+                                uiState = uiState,
+                                config = config,
+                                lastNote = lastNote,
+                                isSpeaking = isSpeaking,
+                                onSpeakDay = { viewModel.speakFullDay() },
+                                onSpeakText = { viewModel.speakText(it) },
+                                onAcknowledgeNote = { viewModel.acknowledgeNote() },
+                                onRevealProverb = { viewModel.revealProverb() },
+                                onOpenMemories = { currentTab = MiDiaTab.RECUERDOS },
+                                onOpenPhotoFrame = { showPhotoFrame = true },
+                                onOpenCaregiverSettings = { showCaregiverSettings = true },
+                                onRefresh = { viewModel.refreshAll() }
+                            )
+                            MiDiaTab.RECUERDOS -> RecuerdosScreen(
+                                memories = uiState.memories,
+                                favoriteIds = favoriteIds,
+                                config = config,
+                                errorMessage = uiState.memoriesError,
+                                onToggleFavorite = { viewModel.toggleMemoryFavorite(it) },
+                                onOpenPhotoFrame = { showPhotoFrame = true },
+                                onOpenSettings = { showCaregiverSettings = true }
+                            )
+                            MiDiaTab.NOTICIAS -> NoticiasScreen(
+                                headlines = uiState.headlines,
+                                isLoading = uiState.newsLoading,
+                                isSpeaking = isSpeaking,
+                                onSpeakText = { viewModel.speakText(it) },
+                                onStopSpeaking = { viewModel.stopSpeaking() },
+                                onRefresh = { viewModel.refreshAll() }
+                            )
+                            MiDiaTab.RADIO -> RadioScreen(
+                                stations = config.radioStations,
+                                currentStation = currentStation,
+                                isPlaying = isRadioPlaying,
+                                isBuffering = isRadioBuffering,
+                                errorMessage = radioError,
+                                onToggleStation = { viewModel.toggleRadioStation(it) },
+                                onStopRadio = { viewModel.stopRadio() }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

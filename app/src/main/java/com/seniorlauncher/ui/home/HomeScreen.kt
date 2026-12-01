@@ -29,6 +29,8 @@ import com.seniorlauncher.R
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WbSunny
+import com.seniorlauncher.domain.SystemAppLauncher
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -219,6 +221,19 @@ fun HomeScreen(
             )
 
             Spacer(modifier = Modifier.height(6.dp))
+
+            if (SystemAppLauncher.isMiDiaInstalled(context)) {
+                SeniorWideButton(
+                    text = "Mi Día · Recuerdos y Noticias",
+                    icon = Icons.Default.WbSunny,
+                    containerColor = Color(0xFFD97706),
+                    contentColor = Color.White,
+                    onClick = { SystemAppLauncher.openMiDia(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 64.dp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             // Cuadrícula central de 2 columnas sin scroll:
             // Ocupa todo el espacio disponible entre la cabecera y la barra fija inferior,

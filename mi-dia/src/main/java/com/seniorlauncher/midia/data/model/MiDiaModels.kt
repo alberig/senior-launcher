@@ -1,0 +1,182 @@
+package com.seniorlauncher.midia.data.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class FamilyBirthday(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val name: String,
+    val relation: String = "", // Ej: "Nieto", "Hija", "Hermana"
+    val day: Int,
+    val month: Int, // 1..12
+    val birthYear: Int? = null,
+    val phoneNumber: String = ""
+)
+
+@Serializable
+data class RadioStation(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val name: String,
+    val subtitle: String,
+    val streamUrl: String
+)
+
+@Serializable
+data class CaregiverNote(
+    val text: String,
+    val author: String,
+    val timestampMillis: Long,
+    val updateId: Long = 0L,
+    val acknowledged: Boolean = false
+)
+
+@Serializable
+data class MiDiaConfig(
+    val seniorName: String = "Isabel",
+    val darkTheme: Boolean = false,
+    // Immich
+    val immichBaseUrl: String = "",
+    val immichApiKey: String = "",
+    val immichTags: String = "mama, recuerdos",
+    val immichAlbumId: String = "",
+    val dailyMemoriesCount: Int = 8,
+    // Calendario del nieto
+    val grandchildName: String = "tu nieto",
+    val grandchildIcsUrl: String = "",
+    val grandchildLocalCalendarName: String = "",
+    val momHomeKeywords: String = "mamá, mama, casa, conmigo, abuela",
+    val dadHomeKeywords: String = "papá, papa, padre",
+    val momLabel: String = "en tu casa (con Mamá)",
+    val dadLabel: String = "en casa de su Papá",
+    // Tiempo
+    val cityName: String = "Madrid",
+    val latitude: Double = 40.4168,
+    val longitude: Double = -3.7038,
+    // Cumpleaños
+    val birthdays: List<FamilyBirthday> = emptyList(),
+    // Noticias RSS
+    val newsRssUrl: String = "https://api2.rtve.es/rss/temas_noticias.xml",
+    val maxHeadlines: Int = 5,
+    // Telegram (Notas del día y avisos de favoritos)
+    val telegramBotToken: String = "",
+    val telegramChatId: String = "",
+    val caregiverDisplayName: String = "Tu familia",
+    // Radio
+    val radioStations: List<RadioStation> = defaultRadioStations(),
+    // Marco de fotos al cargar
+    val autoPhotoFrameOnCharge: Boolean = true,
+    val photoFrameIntervalSeconds: Int = 15
+)
+
+fun defaultRadioStations(): List<RadioStation> = listOf(
+    RadioStation(
+        id = "rne1",
+        name = "RNE Radio Nacional",
+        subtitle = "Noticias, tertulias y compañía",
+        streamUrl = "https://rtvelivestream.akamaized.net/rtvesec/rne/rne_r1_main.m3u8"
+    ),
+    RadioStation(
+        id = "rne_clasica",
+        name = "Radio Clásica",
+        subtitle = "Música tranquila y clásica",
+        streamUrl = "https://rtvelivestream.akamaized.net/rtvesec/rne/rne_r2_main.m3u8"
+    ),
+    RadioStation(
+        id = "rne5",
+        name = "Radio 5 Todo Noticias",
+        subtitle = "Actualidad cada media hora",
+        streamUrl = "https://rtvelivestream.akamaized.net/rtvesec/rne/rne_r5_main.m3u8"
+    ),
+    RadioStation(
+        id = "cope",
+        name = "COPE",
+        subtitle = "Información y entretenimiento",
+        streamUrl = "https://flucast03-o-cloud.flumotion.com/cope/net1.mp3"
+    ),
+    RadioStation(
+        id = "ser",
+        name = "Cadena SER",
+        subtitle = "Actualidad y programas",
+        streamUrl = "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENASER.mp3"
+    ),
+    RadioStation(
+        id = "radiolo",
+        name = "Radiolé",
+        subtitle = "Copla, flamenco y música española",
+        streamUrl = "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIOLE.mp3"
+    )
+)
+
+/**
+ * Un recuerdo (foto o vídeo) obtenido de Immich para la selección diaria.
+ */
+data class MemoryItem(
+    val id: String,
+    val isVideo: Boolean,
+    val thumbnailUrl: String,
+    val mediaUrl: String,
+    val dateLabel: String,        // Ej: "14 de julio de 2023"
+    val yearsAgo: Int? = null,    // Si coincide con "Tal día como hoy"
+    val description: String = "",
+    val locationLabel: String = "",
+    val isOnThisDay: Boolean = false
+)
+
+enum class GrandchildLocationType {
+    WITH_MOM,
+    WITH_DAD,
+    SPECIAL_EVENT,
+    UNKNOWN,
+    NOT_CONFIGURED
+}
+
+data class GrandchildStatus(
+    val todayType: GrandchildLocationType,
+    val todayTitle: String,
+    val todaySubtitle: String,
+    val tomorrowHint: String? = null
+)
+
+data class WeatherSummary(
+    val cityName: String,
+    val temperatureC: Int,
+    val minTempC: Int,
+    val maxTempC: Int,
+    val conditionLabel: String,
+    val adviceText: String,
+    val iconType: WeatherIconType
+)
+
+enum class WeatherIconType {
+    SUNNY, PARTLY_CLOUDY, CLOUDY, RAIN, STORM, SNOW, FOG
+}
+
+data class NewsHeadline(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val source: String,
+    val publishedLabel: String
+)
+
+data class UpcomingBirthday(
+    val birthday: FamilyBirthday,
+    val daysUntil: Int, // 0 = hoy
+    val turningAge: Int?
+)
+
+data class PeriodContext(
+    val greeting: String,
+    val fullDateLabel: String,
+    val dayPartLabel: String,     // Mañana, Mediodía, Tarde, Noche
+    val seasonLabel: String,      // Primavera, Verano, Otoño, Invierno
+    val specialPeriodTitle: String,
+    val specialPeriodDetail: String,
+    val emoji: String
+)
+
+data class DailyProverb(
+    val firstHalf: String,
+    val secondHalf: String,
+    val meaning: String
+)

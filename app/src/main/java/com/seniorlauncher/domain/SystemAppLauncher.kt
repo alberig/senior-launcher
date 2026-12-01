@@ -13,6 +13,20 @@ object SystemAppLauncher {
 
     private val WHATSAPP_PACKAGES = listOf("com.whatsapp", "com.whatsapp.w4b")
     private const val INSTAGRAM_PACKAGE = "com.instagram.android"
+    const val MI_DIA_PACKAGE = "com.seniorlauncher.midia"
+
+    fun isMiDiaInstalled(context: Context): Boolean {
+        return context.packageManager.getLaunchIntentForPackage(MI_DIA_PACKAGE) != null
+    }
+
+    fun openMiDia(context: Context): String? {
+        val intent = context.packageManager.getLaunchIntentForPackage(MI_DIA_PACKAGE)
+        if (intent != null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (startSafely(context, intent)) return null
+        }
+        return "La aplicación Mi Día no está instalada en este teléfono."
+    }
 
     /**
      * Abre WhatsApp si está instalado; si no, abre la aplicación de SMS predeterminada.

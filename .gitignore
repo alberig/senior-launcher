@@ -8,6 +8,7 @@
 .externalNativeBuild
 .cxx
 app/build/
+mi-dia/build/
 *.apk
 *.ap_
 *.aab
@@ -17,9 +18,9 @@ bin/
 gen/
 out/
 .kotlin/
-*.pb
-*.jpg
-*.png
-*.xml
-*.json
+/*.pb
+/*.jpg
+/*.png
+/*.xml
+/*.json
 backup_safety/
