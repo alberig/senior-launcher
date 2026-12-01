@@ -6,22 +6,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
@@ -47,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.seniorlauncher.midia.domain.BrainExerciseEngine
@@ -56,6 +55,11 @@ import com.seniorlauncher.midia.ui.theme.MiDiaPalette
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
+/**
+ * Juego mental diario diseñado en un solo pantallazo SIN scroll:
+ * todo el ejercicio y sus botones se adaptan automáticamente a la altura visible
+ * para evitar confusión en personas con problemas de memoria y bradipsiquia.
+ */
 @Composable
 fun JuegoMentalScreen(
     seniorName: String,
@@ -82,38 +86,9 @@ fun JuegoMentalScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Cabecera tranquila
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Psychology,
-                    contentDescription = null,
-                    tint = MiDiaPalette.MomGreen,
-                    modifier = Modifier.size(36.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "Juego Mental",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                    Text(
-                        text = "Sin prisas · Tómate tu tiempo",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = extra.secondaryText
-                    )
-                }
-            }
-        }
-
         if (sessionFinished) {
             SessionCompletedCard(
                 seniorName = seniorName,
@@ -123,90 +98,108 @@ fun JuegoMentalScreen(
                     currentStep = 0
                     sessionFinished = false
                 },
-                onBackToToday = onBackToToday
+                onBackToToday = onBackToToday,
+                modifier = Modifier.fillMaxSize()
             )
             return@Column
         }
 
         val safeStep = currentStep.coerceIn(0, exercises.lastIndex)
         val exercise = exercises[safeStep]
-
-        // Barra de progreso suave
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = exercise.categoryTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MiDiaPalette.MomGreen,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Paso ${safeStep + 1} de ${exercises.size}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = extra.secondaryText
-                )
-            }
-            LinearProgressIndicator(
-                progress = { (safeStep + 1).toFloat() / exercises.size.toFloat() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp),
-                color = MiDiaPalette.MomGreen,
-                trackColor = extra.cardBorder
-            )
-        }
-
-        // Botones de apoyo siempre a mano: Escuchar + Pista
         var showHint by remember(exercise.id) { mutableStateOf(false) }
 
+        // Cabecera compacta: paso + botones Oír y Pista en la misma franja
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            OutlinedButton(
-                onClick = { onSpeakText(exercise.prompt) },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(2.dp, MiDiaPalette.DadBlue)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = MiDiaPalette.DadBlue)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Escuchar", color = if (extra.isDark) Color.White else MiDiaPalette.DadBlueDarkText)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Paso ${safeStep + 1} de ${exercises.size} · Sin prisas",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MiDiaPalette.MomGreen,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            OutlinedButton(
-                onClick = {
-                    showHint = true
-                    onSpeakText(exercise.hint)
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(2.dp, MiDiaPalette.AmberPrimary)
-            ) {
-                Icon(Icons.Default.Lightbulb, contentDescription = null, tint = MiDiaPalette.AmberPrimary)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Pista", color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = { onSpeakText(exercise.prompt) },
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.5.dp, MiDiaPalette.DadBlue),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = "Escuchar",
+                        tint = MiDiaPalette.DadBlue,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Oír",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (extra.isDark) Color.White else MiDiaPalette.DadBlueDarkText,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        showHint = !showHint
+                        if (showHint) onSpeakText(exercise.hint)
+                    },
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.5.dp, MiDiaPalette.AmberPrimary),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Lightbulb,
+                        contentDescription = "Pista",
+                        tint = MiDiaPalette.AmberPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Pista",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
+
+        LinearProgressIndicator(
+            progress = { (safeStep + 1).toFloat() / exercises.size.toFloat() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp),
+            color = MiDiaPalette.MomGreen,
+            trackColor = extra.cardBorder
+        )
 
         if (showHint) {
             Surface(
                 color = if (extra.isDark) MiDiaPalette.DarkCard else MiDiaPalette.AmberSoft,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.5.dp, MiDiaPalette.AmberPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "💡 Pista: ${exercise.hint}",
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = "💡 ${exercise.hint}",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = if (extra.isDark) Color.White else MiDiaPalette.AmberDarkText,
-                    modifier = Modifier.padding(14.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -227,28 +220,36 @@ fun JuegoMentalScreen(
             }
         }
 
+        // Área principal adaptativa: ocupa exactamente el resto de la pantalla sin scroll
         when (exercise) {
             is CognitiveExercise.MultipleChoice -> MultipleChoiceExerciseView(
                 exercise = exercise,
                 isLastStep = safeStep == exercises.lastIndex,
                 onSpeakPraise = onSpeakText,
-                onNext = onAdvanceStep
+                onNext = onAdvanceStep,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             )
             is CognitiveExercise.NumberOrder -> NumberOrderExerciseView(
                 exercise = exercise,
                 isLastStep = safeStep == exercises.lastIndex,
                 onSpeakPraise = onSpeakText,
-                onNext = onAdvanceStep
+                onNext = onAdvanceStep,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             )
             is CognitiveExercise.MemoryPairs -> MemoryPairsExerciseView(
                 exercise = exercise,
                 isLastStep = safeStep == exercises.lastIndex,
                 onSpeakPraise = onSpeakText,
-                onNext = onAdvanceStep
+                onNext = onAdvanceStep,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             )
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
@@ -257,7 +258,8 @@ private fun MultipleChoiceExerciseView(
     exercise: CognitiveExercise.MultipleChoice,
     isLastStep: Boolean,
     onSpeakPraise: (String) -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val extra = LocalMiDiaColors.current
     var solved by remember(exercise.id) { mutableStateOf(false) }
@@ -265,92 +267,108 @@ private fun MultipleChoiceExerciseView(
     var gentleNote by remember(exercise.id) { mutableStateOf<String?>(null) }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = extra.cardBg),
         border = BorderStroke(2.dp, extra.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 text = exercise.prompt,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
 
-            exercise.options.forEachIndexed { idx, opt ->
-                val isCorrectOption = idx == exercise.correctIndex
-                val wasTriedWrong = triedWrongIndices.contains(idx)
+            // 3 botones grandes que se reparten el espacio disponible sin salirse de pantalla
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                exercise.options.forEachIndexed { idx, opt ->
+                    val isCorrectOption = idx == exercise.correctIndex
+                    val wasTriedWrong = triedWrongIndices.contains(idx)
 
-                val bgColor = when {
-                    solved && isCorrectOption -> MiDiaPalette.MomGreen
-                    wasTriedWrong -> if (extra.isDark) Color(0xFF27272A) else Color(0xFFF3F4F6)
-                    else -> if (extra.isDark) Color(0xFF23232A) else Color(0xFFFFFBEB)
-                }
-                val contentColor = when {
-                    solved && isCorrectOption -> Color.White
-                    wasTriedWrong -> extra.secondaryText
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
-                val borderColor = when {
-                    solved && isCorrectOption -> MiDiaPalette.MomGreen
-                    wasTriedWrong -> extra.cardBorder
-                    else -> MiDiaPalette.AmberPrimary
-                }
+                    val bgColor = when {
+                        solved && isCorrectOption -> MiDiaPalette.MomGreen
+                        wasTriedWrong -> if (extra.isDark) Color(0xFF27272A) else Color(0xFFF3F4F6)
+                        else -> if (extra.isDark) Color(0xFF23232A) else Color(0xFFFFFBEB)
+                    }
+                    val contentColor = when {
+                        solved && isCorrectOption -> Color.White
+                        wasTriedWrong -> extra.secondaryText
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
+                    val borderColor = when {
+                        solved && isCorrectOption -> MiDiaPalette.MomGreen
+                        wasTriedWrong -> extra.cardBorder
+                        else -> MiDiaPalette.AmberPrimary
+                    }
 
-                Button(
-                    onClick = {
-                        if (solved) return@Button
-                        if (isCorrectOption) {
-                            solved = true
-                            gentleNote = null
-                            onSpeakPraise(exercise.praiseMessage)
-                        } else {
-                            triedWrongIndices = triedWrongIndices + idx
-                            gentleNote = "Casi... prueba tranquilamente con otra opción."
-                        }
-                    },
-                    enabled = !wasTriedWrong,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(74.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = bgColor,
-                        contentColor = contentColor,
-                        disabledContainerColor = bgColor,
-                        disabledContentColor = contentColor
-                    ),
-                    border = BorderStroke(2.dp, borderColor),
-                    contentPadding = PaddingValues(horizontal = 18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    Button(
+                        onClick = {
+                            if (solved) return@Button
+                            if (isCorrectOption) {
+                                solved = true
+                                gentleNote = null
+                                onSpeakPraise(exercise.praiseMessage)
+                            } else {
+                                triedWrongIndices = triedWrongIndices + idx
+                                gentleNote = "Casi... prueba tranquilamente con otra opción."
+                            }
+                        },
+                        enabled = !wasTriedWrong,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = bgColor,
+                            contentColor = contentColor,
+                            disabledContainerColor = bgColor,
+                            disabledContentColor = contentColor
+                        ),
+                        border = BorderStroke(2.dp, borderColor),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
-                        Text(text = opt.emoji, fontSize = 30.sp)
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Text(
-                            text = opt.label,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = opt.emoji, fontSize = 26.sp)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = opt.label,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
-            gentleNote?.let { msg ->
+            if (gentleNote != null && !solved) {
                 Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText
+                    text = gentleNote!!,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText,
+                    maxLines = 2
                 )
             }
 
             if (solved) {
-                PraiseAndNextBox(
+                CompactNextBar(
                     praise = exercise.praiseMessage,
                     isLastStep = isLastStep,
                     onNext = onNext
@@ -365,7 +383,8 @@ private fun NumberOrderExerciseView(
     exercise: CognitiveExercise.NumberOrder,
     isLastStep: Boolean,
     onSpeakPraise: (String) -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val extra = LocalMiDiaColors.current
     var pickedNumbers by remember(exercise.id) { mutableStateOf(listOf<Int>()) }
@@ -373,97 +392,112 @@ private fun NumberOrderExerciseView(
     val solved = pickedNumbers.size == exercise.sortedNumbers.size
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = extra.cardBg),
         border = BorderStroke(2.dp, extra.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 text = exercise.prompt,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
-            // Mostrar los que ya ha ordenado
             Surface(
                 color = if (extra.isDark) Color(0xFF1F2937) else MiDiaPalette.MomGreenSoft,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 val chosenLabel = if (pickedNumbers.isEmpty()) {
                     "Toca primero el más pequeño..."
                 } else {
-                    "Ordenados: ${pickedNumbers.joinToString("  →  ")}"
+                    "Ordenados: ${pickedNumbers.joinToString(" → ")}"
                 }
                 Text(
                     text = chosenLabel,
                     style = MaterialTheme.typography.titleMedium,
                     color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(14.dp)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
 
-            // Cuadrícula 2x2 de números gigantes
-            val rows = exercise.displayNumbers.chunked(2)
-            rows.forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    pair.forEach { num ->
-                        val alreadyPicked = pickedNumbers.contains(num)
-                        Button(
-                            onClick = {
-                                if (alreadyPicked || solved) return@Button
-                                val expectedNext = exercise.sortedNumbers[pickedNumbers.size]
-                                if (num == expectedNext) {
-                                    val updated = pickedNumbers + num
-                                    pickedNumbers = updated
-                                    gentleNote = null
-                                    if (updated.size == exercise.sortedNumbers.size) {
-                                        onSpeakPraise(exercise.praiseMessage)
+            // Cuadrícula 2x2 adaptativa
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                exercise.displayNumbers.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { num ->
+                            val alreadyPicked = pickedNumbers.contains(num)
+                            Button(
+                                onClick = {
+                                    if (alreadyPicked || solved) return@Button
+                                    val expectedNext = exercise.sortedNumbers[pickedNumbers.size]
+                                    if (num == expectedNext) {
+                                        val updated = pickedNumbers + num
+                                        pickedNumbers = updated
+                                        gentleNote = null
+                                        if (updated.size == exercise.sortedNumbers.size) {
+                                            onSpeakPraise(exercise.praiseMessage)
+                                        }
+                                    } else {
+                                        gentleNote = "Hay un número más pequeño todavía que el $num."
                                     }
-                                } else {
-                                    gentleNote = "Hay un número más pequeño todavía que el $num. Tómate tu tiempo."
-                                }
-                            },
-                            enabled = !alreadyPicked,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(88.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (alreadyPicked) MiDiaPalette.MomGreen else MiDiaPalette.DadBlue,
-                                contentColor = Color.White,
-                                disabledContainerColor = MiDiaPalette.MomGreen.copy(alpha = 0.35f),
-                                disabledContentColor = if (extra.isDark) Color.White else MiDiaPalette.MomGreenDarkText
-                            )
-                        ) {
-                            Text(
-                                text = num.toString(),
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                                },
+                                enabled = !alreadyPicked,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (alreadyPicked) MiDiaPalette.MomGreen else MiDiaPalette.DadBlue,
+                                    contentColor = Color.White,
+                                    disabledContainerColor = MiDiaPalette.MomGreen.copy(alpha = 0.35f),
+                                    disabledContentColor = if (extra.isDark) Color.White else MiDiaPalette.MomGreenDarkText
+                                )
+                            ) {
+                                Text(
+                                    text = num.toString(),
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            gentleNote?.let { msg ->
+            if (gentleNote != null && !solved) {
                 Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText
+                    text = gentleNote!!,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (extra.isDark) MiDiaPalette.DarkAccent else MiDiaPalette.AmberDarkText,
+                    maxLines = 2
                 )
             }
 
             if (solved) {
-                PraiseAndNextBox(
+                CompactNextBar(
                     praise = exercise.praiseMessage,
                     isLastStep = isLastStep,
                     onNext = onNext
@@ -478,10 +512,10 @@ private fun MemoryPairsExerciseView(
     exercise: CognitiveExercise.MemoryPairs,
     isLastStep: Boolean,
     onSpeakPraise: (String) -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val extra = LocalMiDiaColors.current
-    // Fase inicial de observación tranquila sin cronómetro (ideal para bradipsiquia)
     var inPreviewPhase by remember(exercise.id) { mutableStateOf(true) }
     var peekingAll by remember(exercise.id) { mutableStateOf(false) }
     var matchedPairIds by remember(exercise.id) { mutableStateOf(setOf<Int>()) }
@@ -491,7 +525,6 @@ private fun MemoryPairsExerciseView(
     val totalPairs = exercise.cards.map { it.pairId }.distinct().size
     val solved = matchedPairIds.size == totalPairs
 
-    // Si destapa 2 cartas diferentes, dejarlas a la vista 2.4 segundos (ritmo pausado)
     LaunchedEffect(openUids) {
         if (openUids.size == 2) {
             val first = exercise.cards.first { it.uid == openUids[0] }
@@ -512,7 +545,6 @@ private fun MemoryPairsExerciseView(
         }
     }
 
-    // Vistazo rápido de apoyo de 3 segundos si lo solicita
     LaunchedEffect(peekingAll) {
         if (peekingAll) {
             delay(3000L)
@@ -521,106 +553,118 @@ private fun MemoryPairsExerciseView(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = extra.cardBg),
         border = BorderStroke(2.dp, extra.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = if (inPreviewPhase) {
-                    "Mira bien dónde está cada pareja, sin ninguna prisa. Cuando estés lista, pulsa Empezar."
-                } else {
-                    exercise.prompt
-                },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            if (!inPreviewPhase && !solved) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Parejas encontradas: ${matchedPairIds.size} de $totalPairs",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MiDiaPalette.MomGreen,
-                        fontWeight = FontWeight.SemiBold
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (inPreviewPhase) {
+                        "Mira bien las 3 parejas y pulsa Empezar"
+                    } else {
+                        "Parejas encontradas: ${matchedPairIds.size} de $totalPairs"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (inPreviewPhase) MaterialTheme.colorScheme.onSurface else MiDiaPalette.MomGreen,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!inPreviewPhase && !solved) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     OutlinedButton(
                         onClick = { if (!peekingAll && !isWaitingMismatch) peekingAll = true },
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.height(40.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Vistazo")
+                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Vistazo", fontSize = 14.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }
 
-            // Cuadrícula 2x3 de 6 cartas enormes con dibujo + texto
-            val rows = exercise.cards.chunked(2)
-            rows.forEach { rowCards ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    rowCards.forEach { card ->
-                        val isMatched = matchedPairIds.contains(card.pairId)
-                        val isRevealed = inPreviewPhase || peekingAll || isMatched || openUids.contains(card.uid)
+            // Cuadrícula 3x2 adaptativa que siempre cabe en un solo pantallazo
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                exercise.cards.chunked(2).forEach { rowCards ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowCards.forEach { card ->
+                            val isMatched = matchedPairIds.contains(card.pairId)
+                            val isRevealed = inPreviewPhase || peekingAll || isMatched || openUids.contains(card.uid)
 
-                        val bgColor = when {
-                            isMatched -> if (extra.isDark) Color(0xFF14532D) else MiDiaPalette.MomGreenSoft
-                            isRevealed -> if (extra.isDark) Color(0xFF27272A) else Color(0xFFFFFBEB)
-                            else -> MiDiaPalette.AmberPrimary
-                        }
-                        val borderColor = when {
-                            isMatched -> MiDiaPalette.MomGreen
-                            isRevealed -> MiDiaPalette.AmberPrimary
-                            else -> MiDiaPalette.AmberDarkText
-                        }
+                            val bgColor = when {
+                                isMatched -> if (extra.isDark) Color(0xFF14532D) else MiDiaPalette.MomGreenSoft
+                                isRevealed -> if (extra.isDark) Color(0xFF27272A) else Color(0xFFFFFBEB)
+                                else -> MiDiaPalette.AmberPrimary
+                            }
+                            val borderColor = when {
+                                isMatched -> MiDiaPalette.MomGreen
+                                isRevealed -> MiDiaPalette.AmberPrimary
+                                else -> MiDiaPalette.AmberDarkText
+                            }
 
-                        Button(
-                            onClick = {
-                                if (inPreviewPhase || peekingAll || isWaitingMismatch || isMatched) return@Button
-                                if (openUids.contains(card.uid) || openUids.size >= 2) return@Button
-                                openUids = openUids + card.uid
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(106.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = bgColor,
-                                contentColor = if (isRevealed) MaterialTheme.colorScheme.onSurface else Color.White
-                            ),
-                            border = BorderStroke(2.5.dp, borderColor),
-                            contentPadding = PaddingValues(8.dp)
-                        ) {
-                            if (isRevealed) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(text = card.emoji, fontSize = 36.sp)
+                            Button(
+                                onClick = {
+                                    if (inPreviewPhase || peekingAll || isWaitingMismatch || isMatched) return@Button
+                                    if (openUids.contains(card.uid) || openUids.size >= 2) return@Button
+                                    openUids = openUids + card.uid
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = bgColor,
+                                    contentColor = if (isRevealed) MaterialTheme.colorScheme.onSurface else Color.White
+                                ),
+                                border = BorderStroke(2.dp, borderColor),
+                                contentPadding = PaddingValues(4.dp)
+                            ) {
+                                if (isRevealed) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(text = card.emoji, fontSize = 28.sp)
+                                        Text(
+                                            text = card.label,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = if (isMatched) {
+                                                if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText
+                                            } else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                } else {
                                     Text(
-                                        text = card.label,
-                                        style = MaterialTheme.typography.titleMedium,
+                                        text = "?",
+                                        fontSize = 34.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isMatched) {
-                                            if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText
-                                        } else MaterialTheme.colorScheme.onSurface
+                                        color = Color.White
                                     )
                                 }
-                            } else {
-                                Text(
-                                    text = "?",
-                                    fontSize = 40.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
                             }
                         }
                     }
@@ -632,8 +676,8 @@ private fun MemoryPairsExerciseView(
                     onClick = { inPreviewPhase = false },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(66.dp),
-                    shape = RoundedCornerShape(18.dp),
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MiDiaPalette.MomGreen,
                         contentColor = Color.White
@@ -641,13 +685,15 @@ private fun MemoryPairsExerciseView(
                 ) {
                     Text(
                         text = "Empezar a buscar parejas",
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
             if (solved) {
-                PraiseAndNextBox(
+                CompactNextBar(
                     praise = exercise.praiseMessage,
                     isLastStep = isLastStep,
                     onNext = onNext
@@ -658,7 +704,7 @@ private fun MemoryPairsExerciseView(
 }
 
 @Composable
-private fun PraiseAndNextBox(
+private fun CompactNextBar(
     praise: String,
     isLastStep: Boolean,
     onNext: () -> Unit
@@ -666,35 +712,37 @@ private fun PraiseAndNextBox(
     val extra = LocalMiDiaColors.current
     Surface(
         color = if (extra.isDark) Color(0xFF14532D) else MiDiaPalette.MomGreenSoft,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(2.dp, MiDiaPalette.MomGreen),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
                     tint = MiDiaPalette.MomGreen,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(24.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = praise,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText
+                    color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Button(
                 onClick = onNext,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(54.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MiDiaPalette.MomGreen,
                     contentColor = Color.White
@@ -702,7 +750,9 @@ private fun PraiseAndNextBox(
             ) {
                 Text(
                     text = if (isLastStep) "Terminar juego de hoy 🎉" else "Siguiente ejercicio",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 if (!isLastStep) {
                     Spacer(modifier = Modifier.width(8.dp))
@@ -718,39 +768,42 @@ private fun SessionCompletedCard(
     seniorName: String,
     daysThisWeek: Int,
     onPlayAnotherRound: () -> Unit,
-    onBackToToday: () -> Unit
+    onBackToToday: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val extra = LocalMiDiaColors.current
     val namePart = seniorName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" } ?: ""
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (extra.isDark) MiDiaPalette.DarkCard else MiDiaPalette.MomGreenSoft
         ),
         border = BorderStroke(3.dp, MiDiaPalette.MomGreen)
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.SpaceEvenly
         ) {
             Icon(
                 imageVector = Icons.Default.EmojiEvents,
                 contentDescription = null,
                 tint = MiDiaPalette.GoldBirthday,
-                modifier = Modifier.size(72.dp)
+                modifier = Modifier.size(64.dp)
             )
             Text(
                 text = "¡Muy bien hecho$namePart!",
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineMedium,
                 color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = "Has completado tu ejercicio mental de hoy con calma y acierto.",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
             Surface(
@@ -764,35 +817,40 @@ private fun SessionCompletedCard(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Button(
-                onClick = onPlayAnotherRound,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(62.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MiDiaPalette.AmberPrimary,
-                    contentColor = Color.White
-                )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Jugar otra ronda nueva", style = MaterialTheme.typography.titleMedium)
-            }
-            OutlinedButton(
-                onClick = onBackToToday,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(58.dp),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(2.dp, MiDiaPalette.MomGreen)
-            ) {
-                Text(
-                    text = "Volver a Hoy",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText
-                )
+                Button(
+                    onClick = onPlayAnotherRound,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MiDiaPalette.AmberPrimary,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Jugar otra ronda nueva", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onBackToToday,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(2.dp, MiDiaPalette.MomGreen)
+                ) {
+                    Text(
+                        text = "Volver a Hoy",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (extra.isDark) Color(0xFF86EFAC) else MiDiaPalette.MomGreenDarkText,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
