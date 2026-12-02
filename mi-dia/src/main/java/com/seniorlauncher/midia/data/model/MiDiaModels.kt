@@ -104,8 +104,10 @@ data class MiDiaConfig(
     val immichTags: String = "mama, recuerdos",
     val immichAlbumId: String = "",
     val dailyMemoriesCount: Int = 8,
-    // Calendario del nieto
+    // Calendario / API Bruno-Sync (¿Dónde está Bruno hoy?)
     val grandchildName: String = "Bruno",
+    val brunoSyncBaseUrl: String = "https://bruno.patunet.eu",
+    val brunoSyncApiKey: String = "",
     val grandchildIcsUrl: String = "",
     val grandchildLocalCalendarName: String = "",
     val momHomeKeywords: String = "mamá, mama, casa, conmigo, abuela",

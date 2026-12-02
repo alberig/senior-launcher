@@ -606,9 +606,14 @@ fun CaregiverSettingsScreen(
             }
         }
 
-        // 3. Calendario del nieto
+        // 3. Bruno-Sync / Calendario del nieto
         item {
-            SettingsCard("🧒 Calendario de dónde está el nieto") {
+            SettingsCard("🧒 ¿Dónde está Bruno hoy? (Bruno-Sync)") {
+                Text(
+                    text = "Conecta directamente con tu app Bruno-Sync (https://bruno.patunet.eu) usando una API Key de solo lectura.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
                 OutlinedTextField(
                     value = draft.grandchildName,
                     onValueChange = { draft = draft.copy(grandchildName = it) },
@@ -617,49 +622,22 @@ fun CaregiverSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = draft.grandchildIcsUrl,
-                    onValueChange = { draft = draft.copy(grandchildIcsUrl = it) },
-                    label = { Text("Enlace privado iCal (.ics) de Google Calendar") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = draft.grandchildLocalCalendarName,
-                    onValueChange = { draft = draft.copy(grandchildLocalCalendarName = it) },
-                    label = { Text("O nombre de calendario local en el móvil (opcional)") },
+                    value = draft.brunoSyncBaseUrl,
+                    onValueChange = { draft = draft.copy(brunoSyncBaseUrl = it) },
+                    label = { Text("URL de Bruno-Sync") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = draft.momHomeKeywords,
-                    onValueChange = { draft = draft.copy(momHomeKeywords = it) },
-                    label = { Text("Palabras clave cuando está contigo / Mamá") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = draft.momLabel,
-                    onValueChange = { draft = draft.copy(momLabel = it) },
-                    label = { Text("Texto a mostrar cuando está con Mamá") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = draft.dadHomeKeywords,
-                    onValueChange = { draft = draft.copy(dadHomeKeywords = it) },
-                    label = { Text("Palabras clave cuando está con Papá") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = draft.dadLabel,
-                    onValueChange = { draft = draft.copy(dadLabel = it) },
-                    label = { Text("Texto a mostrar cuando está con Papá") },
+                    value = draft.brunoSyncApiKey,
+                    onValueChange = { draft = draft.copy(brunoSyncApiKey = it) },
+                    label = { Text("API Key de Bruno-Sync (X-API-Key)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedButton(
                     onClick = {
-                        calendarTestResult = "Consultando calendario..."
+                        calendarTestResult = "Consultando Bruno-Sync..."
                         scope.launch {
                             calendarTestResult = GrandchildCalendarService.testCalendar(context, draft)
                         }
@@ -667,11 +645,24 @@ fun CaregiverSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Probar calendario ahora")
+                    Text("Probar conexión ahora")
                 }
                 calendarTestResult?.let { msg ->
                     Text(msg, style = MaterialTheme.typography.bodyMedium, color = MiDiaPalette.MomGreenDarkText)
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Alternativa opcional (solo si no usas Bruno-Sync):",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
+                OutlinedTextField(
+                    value = draft.grandchildIcsUrl,
+                    onValueChange = { draft = draft.copy(grandchildIcsUrl = it) },
+                    label = { Text("Enlace privado iCal (.ics) opcional") },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 

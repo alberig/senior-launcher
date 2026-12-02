@@ -241,4 +241,36 @@ class MiDiaDomainTest {
         )
         assertEquals(3, first.options.size)
     }
+
+    @Test
+    fun testBrunoSyncJsonParsing() {
+        val sampleJson = """
+            {
+              "timestamp": "2026-12-02T17:30:00+01:00",
+              "status": "school",
+              "location": "Colegio",
+              "activity_name": null,
+              "current_caregiver": { "code": "J", "name": "Javi" },
+              "slots_today": {
+                "morning": { "caregiver": "J", "source": "override" },
+                "afternoon": { "caregiver": "L", "source": "override" },
+                "night": { "caregiver": "J", "source": "override" }
+              },
+              "gear_needed_today": ["Bañador", "Toalla"],
+              "pending_medications": 0
+            }
+        """.trimIndent()
+
+        val status = GrandchildCalendarService.parseBrunoSyncResponses(
+            todayJsonStr = sampleJson,
+            tomorrowJsonStr = null,
+            childName = "Bruno"
+        )
+        assertEquals("Ahora Bruno está con Javi", status.todayTitle)
+        assertTrue(status.todaySubtitle.contains("Colegio"))
+        assertTrue(status.todaySubtitle.contains("Mañana: Javi"))
+        assertTrue(status.todaySubtitle.contains("Tarde: Luis"))
+        assertTrue(status.todaySubtitle.contains("Noche: Javi"))
+        assertFalse(status.todaySubtitle.contains("null"))
+    }
 }

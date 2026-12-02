@@ -11,8 +11,15 @@ import com.seniorlauncher.midia.data.model.GrandchildStatus
 import com.seniorlauncher.midia.data.model.MiDiaConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -45,6 +52,19 @@ object GrandchildCalendarService {
         today: LocalDate = LocalDate.now()
     ): GrandchildStatus = withContext(Dispatchers.IO) {
         val childName = config.grandchildName.trim().ifEmpty { "Bruno" }
+
+        // 1. Prioridad máxima: API nativa de Bruno-Sync (https://bruno.patunet.eu/api/v1/status/now)
+        val brunoUrl = config.brunoSyncBaseUrl.trim().trimEnd('/')
+        val brunoKey = config.brunoSyncApiKey.trim()
+        if (brunoUrl.isNotEmpty() && brunoKey.isNotEmpty()) {
+            return@withContext loadFromBrunoSyncApi(
+                baseUrl = brunoUrl,
+                apiKey = brunoKey,
+                childName = childName,
+                today = today
+            )
+        }
+
         val icsUrl = config.grandchildIcsUrl.trim()
         val localCalName = config.grandchildLocalCalendarName.trim()
 
@@ -52,7 +72,7 @@ object GrandchildCalendarService {
             return@withContext GrandchildStatus(
                 todayType = GrandchildLocationType.NOT_CONFIGURED,
                 todayTitle = "¿Dónde está $childName hoy?",
-                todaySubtitle = "El cuidador puede conectar el calendario de Google desde Ajustes (manteniendo pulsada la fecha de arriba).",
+                todaySubtitle = "El cuidador puede conectar Bruno-Sync o el calendario desde Ajustes (manteniendo pulsada la fecha de arriba).",
                 tomorrowHint = null
             )
         }
@@ -119,6 +139,166 @@ object GrandchildCalendarService {
                 append(status.tomorrowHint)
             }
         }
+    }
+
+    private fun loadFromBrunoSyncApi(
+        baseUrl: String,
+        apiKey: String,
+        childName: String,
+        today: LocalDate
+    ): GrandchildStatus {
+        return try {
+            val todayJson = httpGetBrunoSync("$baseUrl/api/v1/status/now", apiKey)
+            val tomorrowTs = URLEncoder.encode("${today.plusDays(1)}T12:00:00+01:00", "UTF-8")
+            val tomorrowJson = runCatching {
+                httpGetBrunoSync("$baseUrl/api/v1/status/now?timestamp=$tomorrowTs", apiKey)
+            }.getOrNull()
+
+            parseBrunoSyncResponses(
+                todayJsonStr = todayJson,
+                tomorrowJsonStr = tomorrowJson,
+                childName = childName
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error consultando Bruno-Sync API", e)
+            GrandchildStatus(
+                todayType = GrandchildLocationType.UNKNOWN,
+                todayTitle = "No se pudo consultar Bruno-Sync",
+                todaySubtitle = "Comprueba la conexión o la API Key (${e.message ?: "error de red"}).",
+                tomorrowHint = null
+            )
+        }
+    }
+
+    private fun httpGetBrunoSync(urlStr: String, apiKey: String): String {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12_000
+            readTimeout = 12_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("X-API-Key", apiKey)
+            setRequestProperty("User-Agent", "MiDia-SeniorApp")
+        }
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code")
+            }
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    internal fun parseBrunoSyncResponses(
+        todayJsonStr: String,
+        tomorrowJsonStr: String?,
+        childName: String = "Bruno"
+    ): GrandchildStatus {
+        val root = Json.parseToJsonElement(todayJsonStr).jsonObject
+        val status = root.optClean("status").lowercase(Locale.ROOT)
+        val location = root.optClean("location")
+        val activityName = root.optClean("activity_name")
+        val caregiverObj = root.optObj("current_caregiver")
+        val caregiverCode = caregiverObj?.optClean("code").orEmpty()
+        val caregiverName = resolveCaregiverDisplay(caregiverCode, caregiverObj?.optClean("name").orEmpty())
+
+        val slotsObj = root.optObj("slots_today")
+        val morningCode = slotsObj?.optObj("morning")?.optClean("caregiver").orEmpty()
+        val afternoonCode = slotsObj?.optObj("afternoon")?.optClean("caregiver").orEmpty()
+        val nightCode = slotsObj?.optObj("night")?.optClean("caregiver").orEmpty()
+
+        val locationType = when (caregiverCode) {
+            "J", "Ab", "D" -> GrandchildLocationType.WITH_MOM
+            "L" -> GrandchildLocationType.WITH_DAD
+            "R" -> GrandchildLocationType.SPECIAL_EVENT
+            else -> GrandchildLocationType.UNKNOWN
+        }
+
+        val todayTitle = if (caregiverName.isNotEmpty()) {
+            "Ahora $childName está con $caregiverName"
+        } else {
+            "Horario de $childName hoy"
+        }
+
+        val detailParts = mutableListOf<String>()
+        val placeLine = when {
+            activityName.isNotEmpty() && location.isNotEmpty() -> "🎯 $activityName ($location)"
+            activityName.isNotEmpty() -> "🎯 $activityName"
+            status == "school" -> "🏫 En el ${location.ifEmpty { "Colegio" }}"
+            status == "home" -> "🏠 En casa"
+            location.isNotEmpty() -> "📍 $location"
+            else -> ""
+        }
+        if (placeLine.isNotEmpty()) detailParts.add(placeLine)
+
+        val slotLabels = buildList {
+            val m = resolveCaregiverDisplay(morningCode, "")
+            val a = resolveCaregiverDisplay(afternoonCode, "")
+            val n = resolveCaregiverDisplay(nightCode, "")
+            if (m.isNotEmpty()) add("🌅 Mañana: $m")
+            if (a.isNotEmpty()) add("☀️ Tarde: $a")
+            if (n.isNotEmpty()) add("🌙 Noche: $n")
+        }
+        if (slotLabels.isNotEmpty()) {
+            detailParts.add(slotLabels.joinToString(" · "))
+        }
+
+        val tomorrowHint = tomorrowJsonStr?.let { raw ->
+            runCatching {
+                val tRoot = Json.parseToJsonElement(raw).jsonObject
+                val tSlots = tRoot.optObj("slots_today")
+                val tM = resolveCaregiverDisplay(tSlots?.optObj("morning")?.optClean("caregiver").orEmpty(), "")
+                val tA = resolveCaregiverDisplay(tSlots?.optObj("afternoon")?.optClean("caregiver").orEmpty(), "")
+                val tN = resolveCaregiverDisplay(tSlots?.optObj("night")?.optClean("caregiver").orEmpty(), "")
+                val distinct = listOf(tM, tA, tN).filter { it.isNotEmpty() }.distinct()
+                when {
+                    distinct.size == 1 -> "Mañana estará con ${distinct.first()}"
+                    distinct.size > 1 -> "Mañana: ${listOfNotNull(
+                        tM.takeIf { it.isNotEmpty() }?.let { "Mañana $it" },
+                        tA.takeIf { it.isNotEmpty() }?.let { "Tarde $it" },
+                        tN.takeIf { it.isNotEmpty() }?.let { "Noche $it" }
+                    ).joinToString(" · ")}"
+                    else -> {
+                        val fallbackName = resolveCaregiverDisplay(
+                            tRoot.optObj("current_caregiver")?.optClean("code").orEmpty(),
+                            tRoot.optObj("current_caregiver")?.optClean("name").orEmpty()
+                        )
+                        if (fallbackName.isNotEmpty()) "Mañana estará con $fallbackName" else null
+                    }
+                }
+            }.getOrNull()
+        }
+
+        return GrandchildStatus(
+            todayType = locationType,
+            todayTitle = todayTitle,
+            todaySubtitle = detailParts.joinToString("\n"),
+            tomorrowHint = tomorrowHint
+        )
+    }
+
+    private fun resolveCaregiverDisplay(code: String, apiName: String): String {
+        return when (code.trim()) {
+            "J" -> "Javi"
+            "L" -> "Luis"
+            "Ab" -> "los Abuelos"
+            "R" -> "Rober"
+            "D" -> "Javi y Luis"
+            else -> apiName.trim()
+        }
+    }
+
+    private fun JsonObject.optObj(key: String): JsonObject? {
+        val el = this[key] ?: return null
+        return el as? JsonObject
+    }
+
+    private fun JsonObject.optClean(key: String): String {
+        val el = this[key] ?: return ""
+        if (el is JsonNull) return ""
+        val v = (el as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        return if (v.equals("null", ignoreCase = true)) "" else v
     }
 
     private fun classifyEvents(
