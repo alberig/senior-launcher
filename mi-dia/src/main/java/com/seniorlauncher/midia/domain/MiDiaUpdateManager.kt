@@ -174,12 +174,17 @@ object MiDiaUpdateManager {
     }
 
     fun installApk(context: Context, apkFile: File): Boolean {
+        // En Samsung/Android 12+, ACTION_VIEW + FileProvider abre el instalador nativo en primer plano
+        // de forma mucho más fiable que PackageInstaller.Session desde un BroadcastReceiver.
+        if (installViaActionView(context, apkFile)) {
+            return true
+        }
         return try {
             installViaPackageInstaller(context, apkFile)
             true
         } catch (e: Exception) {
-            Log.w(TAG, "Fallback a instalador estándar de Android", e)
-            installViaActionView(context, apkFile)
+            Log.e(TAG, "Error en instalación OTA de Mi Día", e)
+            false
         }
     }
 

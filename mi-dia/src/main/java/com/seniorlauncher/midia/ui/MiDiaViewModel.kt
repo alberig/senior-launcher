@@ -111,17 +111,13 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun checkAutoOtaInBackground(cfg: MiDiaConfig) {
         viewModelScope.launch {
-            if (!MiDiaUpdateManager.canInstallPackages(app)) return@launch
             when (val res = MiDiaUpdateManager.checkForUpdate(app)) {
                 is MiDiaUpdateManager.CheckResult.UpdateAvailable -> {
+                    // Solo avisamos al cuidador por Telegram; nunca lanzamos popups espontáneos a la usuaria.
                     TelegramNoteService.sendCaregiverMessage(
                         cfg,
-                        "⬆️ Nueva versión de Mi Día (${res.info.tagName}) disponible. Descargando actualización automática..."
+                        "⬆️ Nueva versión de Mi Día (${res.info.tagName}) disponible. Puedes instalarla desde Ajustes del Cuidador."
                     )
-                    val apk = MiDiaUpdateManager.downloadApk(app, res.info.downloadUrl)
-                    if (apk != null) {
-                        MiDiaUpdateManager.installApk(app, apk)
-                    }
                 }
                 else -> Unit
             }
