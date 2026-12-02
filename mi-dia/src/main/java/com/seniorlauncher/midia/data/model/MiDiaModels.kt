@@ -14,6 +14,16 @@ data class FamilyBirthday(
 )
 
 @Serializable
+data class PersonalMemoryQuestion(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val question: String,          // Ej: "¿En qué año te casaste?"
+    val correctAnswer: String,     // Ej: "1978"
+    val wrongOption1: String,      // Ej: "1972"
+    val wrongOption2: String,      // Ej: "1985"
+    val hint: String = ""          // Ej: "Fue un mes de mayo muy soleado"
+)
+
+@Serializable
 data class RadioStation(
     val id: String = java.util.UUID.randomUUID().toString(),
     val name: String,
@@ -108,6 +118,8 @@ data class MiDiaConfig(
     val longitude: Double = -3.7038,
     // Cumpleaños
     val birthdays: List<FamilyBirthday> = emptyList(),
+    // Preguntas personales/familiares para el juego mental
+    val personalQuestions: List<PersonalMemoryQuestion> = emptyList(),
     // Noticias RSS
     val newsRssUrl: String = "https://www.20minutos.es/rss/",
     val maxHeadlines: Int = 5,

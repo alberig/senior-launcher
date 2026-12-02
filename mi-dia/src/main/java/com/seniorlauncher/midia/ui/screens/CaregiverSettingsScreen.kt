@@ -57,6 +57,7 @@ import com.seniorlauncher.midia.data.model.MedicationIntakeRecord
 import com.seniorlauncher.midia.data.model.MedicationItem
 import com.seniorlauncher.midia.data.model.MedicationTimeSlot
 import com.seniorlauncher.midia.data.model.MiDiaConfig
+import com.seniorlauncher.midia.data.model.PersonalMemoryQuestion
 import com.seniorlauncher.midia.domain.GrandchildCalendarService
 import com.seniorlauncher.midia.domain.ImmichRepository
 import com.seniorlauncher.midia.domain.MedicationEngine
@@ -108,6 +109,13 @@ fun CaregiverSettingsScreen(
     var medFreq by remember { mutableStateOf(MedicationFrequency.DAILY) }
     var medDayOfWeek by remember { mutableStateOf(1) } // 1=Lunes..7=Domingo
     var medStartsNextWeek by remember { mutableStateOf(false) }
+
+    // Nueva pregunta personal para el juego mental
+    var pqText by remember { mutableStateOf("") }
+    var pqCorrect by remember { mutableStateOf("") }
+    var pqWrong1 by remember { mutableStateOf("") }
+    var pqWrong2 by remember { mutableStateOf("") }
+    var pqHint by remember { mutableStateOf("") }
 
     // Importar JSON
     var importJsonText by remember { mutableStateOf("") }
@@ -827,6 +835,130 @@ fun CaregiverSettingsScreen(
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Añadir cumpleaños")
+                }
+            }
+        }
+
+        // 5b. Preguntas personales para el Juego Mental (memoria familiar)
+        item {
+            SettingsCard("💛 Preguntas personales para el juego") {
+                Text(
+                    text = "Añade recuerdos de su vida (boda, padres, abuelos, pueblos...). Además, los cumpleaños que pongas arriba se convierten automáticamente en preguntas del juego.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
+
+                draft.personalQuestions.forEach { pq ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = pq.question,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "✅ ${pq.correctAnswer}  (otras: ${pq.wrongOption1}, ${pq.wrongOption2})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = extra.secondaryText
+                            )
+                        }
+                        IconButton(onClick = {
+                            draft = draft.copy(personalQuestions = draft.personalQuestions.filterNot { it.id == pq.id })
+                        }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = Color(0xFFB91C1C))
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Ideas rápidas (toca para rellenar):", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { pqText = "¿En qué año te casaste?" },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                    ) { Text("Año boda", fontSize = 13.sp, maxLines = 1) }
+                    OutlinedButton(
+                        onClick = { pqText = "¿Cómo se llamaban tus abuelos?" },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                    ) { Text("Abuelos", fontSize = 13.sp, maxLines = 1) }
+                    OutlinedButton(
+                        onClick = { pqText = "¿En qué pueblo naciste?" },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                    ) { Text("Pueblo", fontSize = 13.sp, maxLines = 1) }
+                }
+
+                OutlinedTextField(
+                    value = pqText,
+                    onValueChange = { pqText = it },
+                    label = { Text("Pregunta (ej. ¿En qué año te casaste?)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = pqCorrect,
+                    onValueChange = { pqCorrect = it },
+                    label = { Text("Respuesta correcta") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = pqWrong1,
+                        onValueChange = { pqWrong1 = it },
+                        label = { Text("Otra opción 1") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = pqWrong2,
+                        onValueChange = { pqWrong2 = it },
+                        label = { Text("Otra opción 2") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = pqHint,
+                    onValueChange = { pqHint = it },
+                    label = { Text("Pista cariñosa (opcional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        if (pqText.isNotBlank() && pqCorrect.isNotBlank() && pqWrong1.isNotBlank() && pqWrong2.isNotBlank()) {
+                            val newPq = PersonalMemoryQuestion(
+                                question = pqText.trim(),
+                                correctAnswer = pqCorrect.trim(),
+                                wrongOption1 = pqWrong1.trim(),
+                                wrongOption2 = pqWrong2.trim(),
+                                hint = pqHint.trim()
+                            )
+                            draft = draft.copy(personalQuestions = draft.personalQuestions + newPq)
+                            pqText = ""
+                            pqCorrect = ""
+                            pqWrong1 = ""
+                            pqWrong2 = ""
+                            pqHint = ""
+                        } else {
+                            Toast.makeText(context, "Rellena pregunta, respuesta correcta y las 2 otras opciones", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Añadir pregunta personal")
                 }
             }
         }

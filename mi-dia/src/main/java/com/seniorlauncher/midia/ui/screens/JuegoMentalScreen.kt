@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seniorlauncher.midia.data.model.FamilyBirthday
+import com.seniorlauncher.midia.data.model.PersonalMemoryQuestion
 import com.seniorlauncher.midia.domain.BrainExerciseEngine
 import com.seniorlauncher.midia.domain.BrainExerciseEngine.CognitiveExercise
 import com.seniorlauncher.midia.ui.theme.LocalMiDiaColors
@@ -64,6 +66,8 @@ import java.time.LocalDate
 fun JuegoMentalScreen(
     seniorName: String,
     brainDoneEpochDays: Set<Long>,
+    personalQuestions: List<PersonalMemoryQuestion> = emptyList(),
+    birthdays: List<FamilyBirthday> = emptyList(),
     onSpeakText: (String) -> Unit,
     onCompletedDailySession: () -> Unit,
     onBackToToday: () -> Unit
@@ -79,8 +83,13 @@ fun JuegoMentalScreen(
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
     var sessionFinished by rememberSaveable { mutableStateOf(false) }
 
-    val exercises = remember(today, roundOffset) {
-        BrainExerciseEngine.generateSession(today = today, roundOffset = roundOffset)
+    val exercises = remember(today, roundOffset, personalQuestions, birthdays) {
+        BrainExerciseEngine.generateSession(
+            today = today,
+            roundOffset = roundOffset,
+            personalQuestions = personalQuestions,
+            birthdays = birthdays
+        )
     }
 
     Column(

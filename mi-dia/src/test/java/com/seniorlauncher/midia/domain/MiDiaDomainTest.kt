@@ -5,6 +5,7 @@ import com.seniorlauncher.midia.data.model.MedicationFrequency
 import com.seniorlauncher.midia.data.model.MedicationIntakeRecord
 import com.seniorlauncher.midia.data.model.MedicationItem
 import com.seniorlauncher.midia.data.model.MedicationTimeSlot
+import com.seniorlauncher.midia.data.model.PersonalMemoryQuestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -212,5 +213,32 @@ class MiDiaDomainTest {
         assertTrue(MiDiaUpdateManager.isRemoteNewer("1.10", "1.2"))
         assertFalse(MiDiaUpdateManager.isRemoteNewer("1.0", "1.0"))
         assertFalse(MiDiaUpdateManager.isRemoteNewer("1.0", "1.1"))
+    }
+
+    @Test
+    fun testPersonalAndBirthdayQuestionsInBrainGame() {
+        val personal = listOf(
+            PersonalMemoryQuestion(
+                question = "¿En qué año te casaste?",
+                correctAnswer = "1978",
+                wrongOption1 = "1972",
+                wrongOption2 = "1984",
+                hint = "En mayo"
+            )
+        )
+        val birthdays = listOf(
+            FamilyBirthday(name = "Javi", relation = "Hijo", day = 14, month = 7)
+        )
+        val session = BrainExerciseEngine.generateSession(
+            today = LocalDate.of(2026, 12, 2),
+            roundOffset = 0,
+            personalQuestions = personal,
+            birthdays = birthdays
+        )
+        val first = session[0] as BrainExerciseEngine.CognitiveExercise.MultipleChoice
+        assertTrue(
+            first.prompt.contains("casaste") || first.prompt.contains("cumpleaños de Javi")
+        )
+        assertEquals(3, first.options.size)
     }
 }

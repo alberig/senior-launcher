@@ -283,6 +283,8 @@ private fun MiDiaRoot(
                                 MiDiaTab.JUEGO -> JuegoMentalScreen(
                                     seniorName = config.seniorName,
                                     brainDoneEpochDays = brainDoneEpochDays,
+                                    personalQuestions = config.personalQuestions,
+                                    birthdays = config.birthdays,
                                     onSpeakText = { viewModel.speakText(it) },
                                     onCompletedDailySession = { viewModel.markBrainExerciseCompletedToday() },
                                     onBackToToday = { currentTab = MiDiaTab.HOY }
