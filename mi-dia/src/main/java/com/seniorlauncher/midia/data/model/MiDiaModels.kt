@@ -42,7 +42,7 @@ data class CaregiverNote(
 
 @Serializable
 enum class MedicationTimeSlot(val label: String, val emoji: String, val startHour: Int) {
-    MORNING("Mañana", "🌅", 6),
+    MORNING("Por la mañana", "🌅", 6),
     MIDDAY("Mediodía", "☀️", 12),
     EVENING("Tarde / Noche", "🌙", 17)
 }

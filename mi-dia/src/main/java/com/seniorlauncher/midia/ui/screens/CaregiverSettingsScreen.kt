@@ -291,7 +291,7 @@ fun CaregiverSettingsScreen(
                         MedicationTimeSlot.entries.forEach { slot ->
                             val selected = medSlot == slot
                             val shortTitle = when (slot) {
-                                MedicationTimeSlot.MORNING -> "Mañana"
+                                MedicationTimeSlot.MORNING -> "Por la mañana"
                                 MedicationTimeSlot.MIDDAY -> "Mediodía"
                                 MedicationTimeSlot.EVENING -> "Tarde"
                             }
