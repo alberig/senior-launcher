@@ -266,11 +266,9 @@ class MiDiaDomainTest {
             tomorrowJsonStr = null,
             childName = "Bruno"
         )
-        assertEquals("Ahora Bruno está con Javi", status.todayTitle)
-        assertTrue(status.todaySubtitle.contains("Colegio"))
-        assertTrue(status.todaySubtitle.contains("Mañana: Javi"))
-        assertTrue(status.todaySubtitle.contains("Tarde: Luis"))
-        assertTrue(status.todaySubtitle.contains("Noche: Javi"))
+        assertEquals("Ahora Bruno está en el colegio", status.todayTitle)
+        assertTrue(status.todaySubtitle.contains("Le recoge Luis"))
+        assertTrue(status.todaySubtitle.contains("Bruno duerme en casa de Javi"))
         assertFalse(status.todaySubtitle.contains("null"))
     }
 }

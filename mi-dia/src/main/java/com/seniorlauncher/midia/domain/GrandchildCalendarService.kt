@@ -215,33 +215,31 @@ object GrandchildCalendarService {
             else -> GrandchildLocationType.UNKNOWN
         }
 
-        val todayTitle = if (caregiverName.isNotEmpty()) {
-            "Ahora $childName está con $caregiverName"
-        } else {
-            "Horario de $childName hoy"
+        val todayTitle = when {
+            status == "school" -> "Ahora $childName está en el ${location.ifEmpty { "colegio" }.lowercase(Locale.ROOT)}"
+            (status == "activity" || status == "event") && activityName.isNotEmpty() ->
+                "Ahora $childName está en $activityName"
+            caregiverName.isNotEmpty() -> "Ahora $childName está con $caregiverName"
+            else -> "Horario de $childName hoy"
         }
 
         val detailParts = mutableListOf<String>()
         val placeLine = when {
-            activityName.isNotEmpty() && location.isNotEmpty() -> "🎯 $activityName ($location)"
-            activityName.isNotEmpty() -> "🎯 $activityName"
-            status == "school" -> "🏫 En el ${location.ifEmpty { "Colegio" }}"
+            status == "school" -> "" // Ya se indica en el título
+            activityName.isNotEmpty() && location.isNotEmpty() -> "📍 $location"
             status == "home" -> "🏠 En casa"
-            location.isNotEmpty() -> "📍 $location"
+            location.isNotEmpty() && status != "activity" && status != "event" -> "📍 $location"
             else -> ""
         }
         if (placeLine.isNotEmpty()) detailParts.add(placeLine)
 
-        val slotLabels = buildList {
-            val m = resolveCaregiverDisplay(morningCode, "")
-            val a = resolveCaregiverDisplay(afternoonCode, "")
-            val n = resolveCaregiverDisplay(nightCode, "")
-            if (m.isNotEmpty()) add("🌅 Mañana: $m")
-            if (a.isNotEmpty()) add("☀️ Tarde: $a")
-            if (n.isNotEmpty()) add("🌙 Noche: $n")
+        val afternoonName = resolveCaregiverDisplay(afternoonCode, "")
+        val nightName = resolveCaregiverDisplay(nightCode, "")
+        if (afternoonName.isNotEmpty()) {
+            detailParts.add("☀️ Le recoge $afternoonName")
         }
-        if (slotLabels.isNotEmpty()) {
-            detailParts.add(slotLabels.joinToString(" · "))
+        if (nightName.isNotEmpty()) {
+            detailParts.add("🌙 $childName duerme en casa de $nightName")
         }
 
         val tomorrowHint = tomorrowJsonStr?.let { raw ->
