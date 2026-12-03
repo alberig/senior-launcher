@@ -650,29 +650,33 @@ private fun CaregiverNoteCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(14.dp))
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 OutlinedButton(
                     onClick = onSpeak,
                     modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp),
-                    shape = RoundedCornerShape(14.dp),
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp),
+                    shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(2.dp, MiDiaPalette.RoseNote)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = MiDiaPalette.RoseNote)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Escuchar", color = if (extra.isDark) Color.White else MiDiaPalette.RoseNoteDarkText)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Escuchar",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (extra.isDark) Color.White else MiDiaPalette.RoseNoteDarkText
+                    )
                 }
                 Button(
                     onClick = onAcknowledge,
                     enabled = !note.acknowledged,
                     modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp),
-                    shape = RoundedCornerShape(14.dp),
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (note.acknowledged) Color(0xFF15803D) else MiDiaPalette.RoseNote,
                         contentColor = Color.White
@@ -682,8 +686,11 @@ private fun CaregiverNoteCard(
                         imageVector = if (note.acknowledged) Icons.Default.CheckCircle else Icons.Default.ThumbUp,
                         contentDescription = null
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (note.acknowledged) "Leído" else "¡Leído!")
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = if (note.acknowledged) "Leído" else "¡Leído!",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
             }
         }
