@@ -181,23 +181,44 @@ object SeniorUpdateManager {
         }
     }
 
+    data class OtaUiState(
+        val currentVersion: String,
+        val latestVersion: String? = null,
+        val stepLabel: String = "",
+        val progress: Float? = null,
+        val isBusy: Boolean = false,
+        val isSuccess: Boolean = false,
+        val isError: Boolean = false
+    )
+
+    fun computeDownloadProgress(downloaded: Long, total: Long): Int {
+        if (total <= 0L) return 0
+        return ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+    }
+
     /**
      * Inicia la instalación del APK descargado.
-     * En Android 12+ (API 31+) intenta usar PackageInstaller sin requerir acción de usuario
-     * si se cumplen las condiciones; de lo contrario abre el instalador nativo con FileProvider.
+     * Prioriza ACTION_VIEW + FileProvider en primer plano (fiable en Samsung y Android 12+)
+     * y recurre a PackageInstaller como respaldo.
      */
     fun installApk(context: Context, apkFile: File): Boolean {
+        if (!apkFile.exists() || apkFile.length() <= 0L) return false
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canInstallPackages(context)) {
-                installViaPackageInstaller(context, apkFile)
-            } else {
-                installViaIntent(context, apkFile)
-            }
+            installViaIntent(context, apkFile)
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Error instalando APK, recurriendo a Intent", e)
-            installViaIntent(context, apkFile)
-            false
+            Log.e(TAG, "Error lanzando instalador ACTION_VIEW, probando PackageInstaller", e)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canInstallPackages(context)) {
+                    installViaPackageInstaller(context, apkFile)
+                    true
+                } else {
+                    false
+                }
+            } catch (ex: Exception) {
+                Log.e(TAG, "Error instalando APK con PackageInstaller", ex)
+                false
+            }
         }
     }
 

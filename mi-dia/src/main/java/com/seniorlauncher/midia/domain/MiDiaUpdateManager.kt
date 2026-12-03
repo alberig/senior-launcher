@@ -111,9 +111,15 @@ object MiDiaUpdateManager {
         }
     }
 
+    fun computeDownloadProgress(downloaded: Long, total: Long): Int {
+        if (total <= 0L) return 0
+        return ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+    }
+
     suspend fun downloadApk(
         context: Context,
-        downloadUrl: String
+        downloadUrl: String,
+        onProgress: (Int) -> Unit = {}
     ): File? = withContext(Dispatchers.IO) {
         try {
             val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -153,12 +159,18 @@ object MiDiaUpdateManager {
                     Log.e(TAG, "Descarga APK fallida: HTTP ${conn.responseCode}")
                     return@withContext null
                 }
+                val totalBytes = conn.contentLengthLong
+                var downloadedBytes = 0L
                 conn.inputStream.use { input ->
                     FileOutputStream(outputFile).use { output ->
                         val buffer = ByteArray(8192)
                         var read: Int
                         while (input.read(buffer).also { read = it } != -1) {
                             output.write(buffer, 0, read)
+                            downloadedBytes += read
+                            if (totalBytes > 0L) {
+                                onProgress(computeDownloadProgress(downloadedBytes, totalBytes))
+                            }
                         }
                     }
                 }

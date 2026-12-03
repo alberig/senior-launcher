@@ -44,6 +44,8 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -410,53 +412,172 @@ fun CaregiverDashboardScreen(
                 )
 
                 val coroutineScope = rememberCoroutineScope()
-                var isCheckingUpdate by remember { mutableStateOf(false) }
+                val installedVersion = remember { SeniorUpdateManager.getAppVersionName(context) }
+                var otaState by remember {
+                    mutableStateOf(
+                        SeniorUpdateManager.OtaUiState(currentVersion = installedVersion)
+                    )
+                }
+                val hasInstallPermission = SeniorUpdateManager.canInstallPackages(context)
 
-                SeniorWideButton(
-                    text = if (isCheckingUpdate) "Buscando en GitHub..." else "Buscar actualización en GitHub",
-                    icon = Icons.Default.SystemUpdate,
-                    containerColor = SeniorPalette.MessagesBlue,
-                    contentColor = Color.White,
-                    onClick = {
-                        if (isCheckingUpdate) return@SeniorWideButton
-                        isCheckingUpdate = true
-                        coroutineScope.launch {
-                            val res = SeniorUpdateManager.checkForUpdate(context)
-                            isCheckingUpdate = false
-                            when (res) {
-                                is SeniorUpdateManager.CheckResult.UpdateAvailable -> {
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "Nueva versión encontrada (${res.info.tagName}). Descargando...",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                    val apk = SeniorUpdateManager.downloadApk(context, res.info.downloadUrl)
-                                    if (apk != null) {
-                                        SeniorUpdateManager.installApk(context, apk)
-                                    } else {
-                                        android.widget.Toast.makeText(context, "Error al descargar el APK", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                                is SeniorUpdateManager.CheckResult.UpToDate -> {
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "Ya tienes la última versión instalada (${SeniorUpdateManager.getAppVersionName(context)})",
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                is SeniorUpdateManager.CheckResult.Error -> {
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "Error al comprobar actualización: ${res.message}",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Versión instalada: v${otaState.currentVersion}",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = "Versión más nueva: ${otaState.latestVersion ?: "Sin comprobar"}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = extraColors.accentText
+                        )
+
+                        if (!hasInstallPermission) {
+                            Text(
+                                text = "⚠️ Falta activar el permiso de instalar aplicaciones desconocidas.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = SeniorPalette.EmergencyRed
+                            )
+                            OutlinedButton(
+                                onClick = { SeniorUpdateManager.openInstallPermissionSettings(context) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Activar permiso de instalación OTA")
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    minHeight = 72.dp
-                )
+
+                        if (otaState.isBusy) {
+                            val progressValue = otaState.progress
+                            if (progressValue != null) {
+                                LinearProgressIndicator(
+                                    progress = { progressValue },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+
+                        if (otaState.stepLabel.isNotBlank()) {
+                            Text(
+                                text = otaState.stepLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = when {
+                                    otaState.isError -> SeniorPalette.EmergencyRed
+                                    otaState.isSuccess -> SeniorPalette.CallGreen
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+
+                        SeniorWideButton(
+                            text = if (otaState.isBusy) "Instalando / Comprobando..." else "Buscar e instalar actualización",
+                            icon = Icons.Default.SystemUpdate,
+                            containerColor = SeniorPalette.MessagesBlue,
+                            contentColor = Color.White,
+                            onClick = {
+                                if (otaState.isBusy) return@SeniorWideButton
+                                if (!SeniorUpdateManager.canInstallPackages(context)) {
+                                    otaState = otaState.copy(
+                                        stepLabel = "❌ Activa primero el permiso de instalar aplicaciones desconocidas.",
+                                        isBusy = false,
+                                        isError = true,
+                                        isSuccess = false
+                                    )
+                                    SeniorUpdateManager.openInstallPermissionSettings(context)
+                                    return@SeniorWideButton
+                                }
+                                otaState = otaState.copy(
+                                    stepLabel = "Buscando nueva versión en GitHub...",
+                                    progress = null,
+                                    isBusy = true,
+                                    isError = false,
+                                    isSuccess = false
+                                )
+                                coroutineScope.launch {
+                                    when (val res = SeniorUpdateManager.checkForUpdate(context)) {
+                                        is SeniorUpdateManager.CheckResult.UpdateAvailable -> {
+                                            val tag = res.info.tagName
+                                            otaState = otaState.copy(
+                                                latestVersion = tag,
+                                                stepLabel = "Descargando $tag (0%)...",
+                                                progress = 0f,
+                                                isBusy = true
+                                            )
+                                            val apk = SeniorUpdateManager.downloadApk(
+                                                context = context,
+                                                downloadUrl = res.info.downloadUrl,
+                                                onProgress = { pct ->
+                                                    otaState = otaState.copy(
+                                                        stepLabel = "Descargando $tag ($pct%)...",
+                                                        progress = pct / 100f
+                                                    )
+                                                }
+                                            )
+                                            if (apk != null) {
+                                                otaState = otaState.copy(
+                                                    stepLabel = "Abriendo instalador de Android...",
+                                                    progress = 1f
+                                                )
+                                                val launched = SeniorUpdateManager.installApk(context, apk)
+                                                otaState = if (launched) {
+                                                    otaState.copy(
+                                                        stepLabel = "✅ Instalador abierto para $tag. Confirma 'Actualizar' en pantalla.",
+                                                        isBusy = false,
+                                                        isSuccess = true,
+                                                        isError = false
+                                                    )
+                                                } else {
+                                                    otaState.copy(
+                                                        stepLabel = "❌ No se pudo abrir el instalador de Android.",
+                                                        isBusy = false,
+                                                        isError = true,
+                                                        isSuccess = false
+                                                    )
+                                                }
+                                            } else {
+                                                otaState = otaState.copy(
+                                                    stepLabel = "❌ Error al descargar el APK desde GitHub.",
+                                                    isBusy = false,
+                                                    isError = true,
+                                                    isSuccess = false
+                                                )
+                                            }
+                                        }
+                                        is SeniorUpdateManager.CheckResult.UpToDate -> {
+                                            otaState = otaState.copy(
+                                                latestVersion = "v${otaState.currentVersion}",
+                                                stepLabel = "✅ Ya tienes la última versión instalada (v${otaState.currentVersion}).",
+                                                progress = null,
+                                                isBusy = false,
+                                                isSuccess = true,
+                                                isError = false
+                                            )
+                                        }
+                                        is SeniorUpdateManager.CheckResult.Error -> {
+                                            otaState = otaState.copy(
+                                                stepLabel = "❌ Error al comprobar actualización: ${res.message}",
+                                                progress = null,
+                                                isBusy = false,
+                                                isError = true,
+                                                isSuccess = false
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            minHeight = 72.dp
+                        )
+                    }
+                }
 
                 SeniorWideButton(
                     text = "Restaurar launcher de Samsung por defecto",

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.seniorlauncher.midia.ui.components.MiDiaTopBackBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -1062,17 +1063,26 @@ fun CaregiverSettingsScreen(
         item {
             val currentVersion = remember { MiDiaUpdateManager.getAppVersionName(context) }
             val hasInstallPerm = MiDiaUpdateManager.canInstallPackages(context)
+            var latestOtaVersion by remember { mutableStateOf<String?>(null) }
+            var otaProgress by remember { mutableStateOf<Float?>(null) }
+            var otaIsError by remember { mutableStateOf(false) }
+            var otaIsSuccess by remember { mutableStateOf(false) }
 
             SettingsCard("🔄 Actualizaciones Remotas (OTA)") {
                 Text(
-                    text = "Versión instalada: v$currentVersion · Repositorio: alberig/senior-launcher",
+                    text = "Versión instalada: v$currentVersion",
                     style = MaterialTheme.typography.bodyMedium,
                     color = extra.secondaryText
+                )
+                Text(
+                    text = "Versión más nueva: ${latestOtaVersion ?: "Sin comprobar"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 if (!hasInstallPerm) {
                     Text(
-                        text = "⚠️ Falta activar el permiso de instalar aplicaciones desconocidas para que Mi Día se actualice sola a distancia.",
+                        text = "⚠️ Falta activar el permiso de instalar aplicaciones desconocidas para que Mi Día se actualice a distancia.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MiDiaPalette.AmberDarkText
                     )
@@ -1091,33 +1101,71 @@ fun CaregiverSettingsScreen(
                     )
                 }
 
+                if (isCheckingOta) {
+                    val p = otaProgress
+                    if (p != null) {
+                        LinearProgressIndicator(
+                            progress = { p },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+
                 Button(
                     onClick = {
                         if (isCheckingOta) return@Button
                         if (!MiDiaUpdateManager.canInstallPackages(context)) {
-                            otaStatusMessage = "Activa primero el permiso de instalar aplicaciones desconocidas."
+                            otaStatusMessage = "❌ Activa primero el permiso de instalar aplicaciones desconocidas."
+                            otaIsError = true
+                            otaIsSuccess = false
                             MiDiaUpdateManager.openInstallPermissionSettings(context)
                             return@Button
                         }
                         isCheckingOta = true
+                        otaProgress = null
+                        otaIsError = false
+                        otaIsSuccess = false
                         otaStatusMessage = "Buscando nueva versión en GitHub..."
                         scope.launch {
                             when (val res = MiDiaUpdateManager.checkForUpdate(context)) {
                                 is MiDiaUpdateManager.CheckResult.UpdateAvailable -> {
-                                    otaStatusMessage = "Nueva versión encontrada (${res.info.tagName}). Descargando ${res.info.apkFileName}..."
-                                    val apk = MiDiaUpdateManager.downloadApk(context, res.info.downloadUrl)
+                                    latestOtaVersion = res.info.tagName
+                                    otaProgress = 0f
+                                    otaStatusMessage = "Descargando ${res.info.tagName} (0%)..."
+                                    val apk = MiDiaUpdateManager.downloadApk(
+                                        context = context,
+                                        downloadUrl = res.info.downloadUrl,
+                                        onProgress = { pct ->
+                                            otaProgress = pct / 100f
+                                            otaStatusMessage = "Descargando ${res.info.tagName} ($pct%)..."
+                                        }
+                                    )
                                     if (apk != null) {
-                                        otaStatusMessage = "APK descargado. Iniciando instalación..."
-                                        MiDiaUpdateManager.installApk(context, apk)
+                                        otaProgress = 1f
+                                        otaStatusMessage = "Abriendo instalador de Android..."
+                                        val launched = MiDiaUpdateManager.installApk(context, apk)
+                                        if (launched) {
+                                            otaStatusMessage = "✅ Instalador abierto para ${res.info.tagName}. Confirma 'Actualizar' en pantalla."
+                                            otaIsSuccess = true
+                                        } else {
+                                            otaStatusMessage = "❌ No se pudo abrir el instalador de Android."
+                                            otaIsError = true
+                                        }
                                     } else {
-                                        otaStatusMessage = "Error al descargar el archivo APK desde GitHub."
+                                        otaStatusMessage = "❌ Error al descargar el archivo APK desde GitHub."
+                                        otaIsError = true
                                     }
                                 }
                                 is MiDiaUpdateManager.CheckResult.UpToDate -> {
+                                    latestOtaVersion = "v${res.currentVersion}"
                                     otaStatusMessage = "✅ Ya tienes la última versión instalada (v${res.currentVersion})."
+                                    otaIsSuccess = true
                                 }
                                 is MiDiaUpdateManager.CheckResult.Error -> {
-                                    otaStatusMessage = "Error al comprobar actualización: ${res.message}"
+                                    otaStatusMessage = "❌ Error al comprobar actualización: ${res.message}"
+                                    otaIsError = true
                                 }
                             }
                             isCheckingOta = false
@@ -1131,14 +1179,18 @@ fun CaregiverSettingsScreen(
                         contentColor = Color.White
                     )
                 ) {
-                    Text(if (isCheckingOta) "Comprobando..." else "Buscar actualización en GitHub")
+                    Text(if (isCheckingOta) "Instalando / Comprobando..." else "Buscar e instalar actualización")
                 }
 
                 otaStatusMessage?.let { msg ->
                     Text(
                         text = msg,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = when {
+                            otaIsError -> Color(0xFFB91C1C)
+                            otaIsSuccess -> MiDiaPalette.MomGreenDarkText
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
                     )
                 }
             }
