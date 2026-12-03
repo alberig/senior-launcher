@@ -32,9 +32,9 @@ object SeniorAnalyticsManager {
     private const val TAG = "SeniorAnalytics"
     private const val LOG_FILE_NAME = "senior_usage_analytics.json"
 
-    // Configuración por defecto para el bot de Telegram del Homelab
-    const val DEFAULT_BOT_TOKEN = "8926742946:AAEML_NQ4UI7rNbBUAbSnF4Gl5c7uoAt1IA"
-    const val DEFAULT_CHAT_ID = "5292458596"
+    // Credenciales de Telegram gestionadas por configuración del cuidador (nunca hardcodeadas)
+    const val DEFAULT_BOT_TOKEN = ""
+    const val DEFAULT_CHAT_ID = ""
 
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -104,6 +104,7 @@ object SeniorAnalyticsManager {
         token: String = DEFAULT_BOT_TOKEN,
         chatId: String = DEFAULT_CHAT_ID
     ): Boolean = withContext(Dispatchers.IO) {
+        if (token.isBlank() || chatId.isBlank()) return@withContext false
         try {
             val urlString = "https://api.telegram.org/bot$token/sendMessage"
             val postData = "chat_id=${URLEncoder.encode(chatId, "UTF-8")}&text=${URLEncoder.encode(text, "UTF-8")}&parse_mode=Markdown"
@@ -122,9 +123,16 @@ object SeniorAnalyticsManager {
             conn.disconnect()
             responseCode in 200..299
         } catch (e: Exception) {
-            Log.e(TAG, "Error enviando notificación Telegram", e)
+            Log.e(TAG, "Error enviando notificación Telegram: ${e.javaClass.simpleName}")
             false
         }
+    }
+
+    fun buildOtaCaregiverNotification(tagName: String, releaseNotes: String): String {
+        return "🚀 *Nueva versión disponible de Inicio Fácil*\n" +
+            "Versión: *$tagName*\n" +
+            "Novedades:\n${releaseNotes.take(300)}\n\n" +
+            "Puedes instalarla desde el panel del cuidador cuando estés con mamá."
     }
 
     /**
@@ -341,20 +349,16 @@ class SeniorAnalyticsReceiver : BroadcastReceiver() {
             SeniorAnalyticsManager.generateAndSendDailySummary(app)
             SeniorAnalyticsManager.checkUnreadMessagesAlert(app)
 
-            // Comprobación automática silenciosa de actualizaciones OTA en GitHub
+            // Comprobación automática silenciosa de actualizaciones OTA en GitHub (Zero-Admin UI: solo aviso al cuidador)
             val updateResult = SeniorUpdateManager.checkForUpdate(app)
             if (updateResult is SeniorUpdateManager.CheckResult.UpdateAvailable) {
                 val info = updateResult.info
                 SeniorAnalyticsManager.sendTelegramMessage(
-                    "🚀 *Nueva versión disponible de Inicio Fácil*\n" +
-                            "Versión: *${info.tagName}*\n" +
-                            "Novedades:\n${info.releaseNotes.take(300)}\n\n" +
-                            "Descargando en segundo plano para aplicar la actualización en el móvil de mamá..."
+                    SeniorAnalyticsManager.buildOtaCaregiverNotification(
+                        tagName = info.tagName,
+                        releaseNotes = info.releaseNotes
+                    )
                 )
-                val apkFile = SeniorUpdateManager.downloadApk(app, info.downloadUrl)
-                if (apkFile != null) {
-                    SeniorUpdateManager.installApk(app, apkFile)
-                }
             }
         }
     }

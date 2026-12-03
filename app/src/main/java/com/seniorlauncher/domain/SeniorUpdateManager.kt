@@ -64,14 +64,15 @@ object SeniorUpdateManager {
             val tagName = json.optString("tag_name", "").trim()
             val releaseNotes = json.optString("body", "")
 
-            // Buscar el asset .apk
+            // Buscar el asset .apk correspondiente a Inicio Fácil (ignorando el APK de Mi Día si comparten release)
             val assets = json.optJSONArray("assets") ?: return@withContext CheckResult.Error("No hay archivos adjuntos en el release.")
             var downloadUrl = ""
             var apkName = ""
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name", "")
-                if (name.endsWith(".apk", ignoreCase = true)) {
+                val lower = name.lowercase()
+                if (lower.endsWith(".apk") && !lower.contains("mi-dia") && !lower.contains("midia")) {
                     downloadUrl = asset.optString("browser_download_url", "")
                     apkName = name
                     break

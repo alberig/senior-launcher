@@ -32,6 +32,7 @@
     <!-- Consultas de paquetes permitidas en Android 11+ (sin usar QUERY_ALL_PACKAGES) -->
     <queries>
         <!-- Apps instaladas que muestran icono en el lanzador -->
+        <package android:name="com.seniorlauncher.midia" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
