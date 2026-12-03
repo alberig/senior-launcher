@@ -149,7 +149,7 @@ object GrandchildCalendarService {
     ): GrandchildStatus {
         return try {
             val todayJson = httpGetBrunoSync("$baseUrl/api/v1/status/now", apiKey)
-            val tomorrowTs = URLEncoder.encode("${today.plusDays(1)}T12:00:00+01:00", "UTF-8")
+            val tomorrowTs = URLEncoder.encode("${today.plusDays(1)}T22:00:00+01:00", "UTF-8")
             val tomorrowJson = runCatching {
                 httpGetBrunoSync("$baseUrl/api/v1/status/now?timestamp=$tomorrowTs", apiKey)
             }.getOrNull()
@@ -246,24 +246,15 @@ object GrandchildCalendarService {
             runCatching {
                 val tRoot = Json.parseToJsonElement(raw).jsonObject
                 val tSlots = tRoot.optObj("slots_today")
-                val tM = resolveCaregiverDisplay(tSlots?.optObj("morning")?.optClean("caregiver").orEmpty(), "")
-                val tA = resolveCaregiverDisplay(tSlots?.optObj("afternoon")?.optClean("caregiver").orEmpty(), "")
-                val tN = resolveCaregiverDisplay(tSlots?.optObj("night")?.optClean("caregiver").orEmpty(), "")
-                val distinct = listOf(tM, tA, tN).filter { it.isNotEmpty() }.distinct()
-                when {
-                    distinct.size == 1 -> "Mañana estará con ${distinct.first()}"
-                    distinct.size > 1 -> "Mañana: ${listOfNotNull(
-                        tM.takeIf { it.isNotEmpty() }?.let { "Mañana $it" },
-                        tA.takeIf { it.isNotEmpty() }?.let { "Tarde $it" },
-                        tN.takeIf { it.isNotEmpty() }?.let { "Noche $it" }
-                    ).joinToString(" · ")}"
-                    else -> {
-                        val fallbackName = resolveCaregiverDisplay(
-                            tRoot.optObj("current_caregiver")?.optClean("code").orEmpty(),
-                            tRoot.optObj("current_caregiver")?.optClean("name").orEmpty()
-                        )
-                        if (fallbackName.isNotEmpty()) "Mañana estará con $fallbackName" else null
-                    }
+                val tNight = resolveCaregiverDisplay(tSlots?.optObj("night")?.optClean("caregiver").orEmpty(), "")
+                if (tNight.isNotEmpty()) {
+                    "Mañana estará con $tNight"
+                } else {
+                    val fallbackName = resolveCaregiverDisplay(
+                        tRoot.optObj("current_caregiver")?.optClean("code").orEmpty(),
+                        tRoot.optObj("current_caregiver")?.optClean("name").orEmpty()
+                    )
+                    if (fallbackName.isNotEmpty()) "Mañana estará con $fallbackName" else null
                 }
             }.getOrNull()
         }
