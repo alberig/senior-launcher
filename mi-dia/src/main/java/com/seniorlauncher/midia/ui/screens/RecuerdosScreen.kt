@@ -132,19 +132,11 @@ fun RecuerdosScreen(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = errorMessage
-                    ?: "Aún no está conectada la galería de Immich. El cuidador puede añadir la dirección de Immich, la API Key y los tags (por ejemplo: mama) en Ajustes.",
+                    ?: com.seniorlauncher.midia.domain.FriendlyMessages.MEMORIES_EMPTY,
                 style = MaterialTheme.typography.bodyLarge,
                 color = extra.secondaryText,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            OutlinedButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.height(56.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Abrir ajustes del cuidador", style = MaterialTheme.typography.labelLarge)
-            }
         }
         return
     }

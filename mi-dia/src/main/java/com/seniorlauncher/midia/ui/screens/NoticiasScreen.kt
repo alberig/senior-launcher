@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,9 +77,10 @@ fun NoticiasScreen(
                 }
                 OutlinedButton(
                     onClick = onRefresh,
+                    modifier = Modifier.heightIn(min = 60.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
+                    Icon(Icons.Default.Refresh, contentDescription = "Ver de nuevo")
                 }
             }
         }
@@ -135,7 +137,10 @@ fun NoticiasScreen(
                 ) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("Cargando titulares de hoy...", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        com.seniorlauncher.midia.domain.FriendlyMessages.NEWS_LOADING,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                 }
             }
         } else if (headlines.isEmpty()) {
@@ -148,7 +153,7 @@ fun NoticiasScreen(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "No se pudieron cargar los titulares ahora mismo. Comprueba la conexión a internet y pulsa actualizar.",
+                            text = com.seniorlauncher.midia.domain.FriendlyMessages.NEWS_UNAVAILABLE,
                             style = MaterialTheme.typography.bodyLarge
                         )
                     }

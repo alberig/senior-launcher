@@ -223,11 +223,7 @@ class SeniorInCallService : InCallService() {
                 }
                 runCatching { context.startActivity(intent) }
             } else {
-                android.widget.Toast.makeText(
-                    context,
-                    "No se encontró otro marcador telefónico en el sistema.",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+                android.util.Log.w("SeniorInCallService", "No se encontró otro marcador telefónico en el sistema")
             }
         }
 

@@ -41,7 +41,7 @@ class DialerTrampolineActivity : Activity() {
             // Si no traía número, intentamos abrir el teclado del teléfono del sistema
             val opened = forwardToSystemDialer(this, null)
             if (!opened) {
-                Toast.makeText(this, "No se encontró otra aplicación de teléfono", Toast.LENGTH_SHORT).show()
+                android.util.Log.w("DialerTrampoline", "No se encontró otra aplicación de teléfono")
             }
         }
 

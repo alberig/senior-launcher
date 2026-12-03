@@ -84,7 +84,7 @@ class RadioPlayerManager(context: Context) {
                 Log.e(TAG, "Error reproduciendo radio: ${error.errorCodeName}", error)
                 _isBuffering.value = false
                 _isPlaying.value = false
-                _errorMessage.value = "No se pudo sintonizar esta emisora ahora mismo. Comprueba el Wi-Fi o prueba con otra."
+                _errorMessage.value = FriendlyMessages.RADIO_UNAVAILABLE
             }
         })
         player = exo

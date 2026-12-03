@@ -101,11 +101,11 @@ object ImmichRepository {
                 errorMessage = null
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Error obteniendo recuerdos de Immich", e)
+            Log.e(TAG, "Error obteniendo recuerdos de Immich: ${e.javaClass.simpleName}")
             ImmichFetchResult(
                 dailyMemories = emptyList(),
                 totalPoolSize = 0,
-                errorMessage = "No se pudieron cargar los recuerdos de Immich (${e.message ?: "error de red"})"
+                errorMessage = FriendlyMessages.MEMORIES_UNAVAILABLE
             )
         }
     }

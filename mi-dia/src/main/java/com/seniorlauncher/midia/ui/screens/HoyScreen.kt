@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -433,20 +434,16 @@ fun HoyScreen(
                     onClick = onRefresh,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp),
+                        .heightIn(min = 60.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Actualizar información de hoy", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        com.seniorlauncher.midia.domain.FriendlyMessages.REFRESH_TODAY_LABEL,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
-
-                Text(
-                    text = "Cuidador: mantén pulsada la tarjeta de la fecha arriba para abrir Ajustes (con PIN).",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = extra.secondaryText,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
-                )
             }
         }
     }
