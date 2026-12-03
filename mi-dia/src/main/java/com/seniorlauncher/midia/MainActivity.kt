@@ -83,6 +83,14 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            viewModel.stopRadio()
+            (application as? MiDiaApp)?.speechNarrator?.stop()
+        }
+        super.onDestroy()
+    }
 }
 
 @Composable

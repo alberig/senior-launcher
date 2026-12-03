@@ -526,40 +526,11 @@ private fun FullScreenMemoryDialog(
                 .background(Color.Black)
                 .systemBarsPadding()
         ) {
-            // Imagen interactiva: pellizco + arrastre + toque simple (ocultar/mostrar botones) + doble toque (zoom)
+            // Imagen en pantalla completa sin gestos ocultos (controles siempre visibles)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clipToBounds()
-                    .pointerInput(item.id) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            val newScale = (scale * zoom).coerceIn(1f, 4.5f)
-                            scale = newScale
-                            if (newScale > 1.05f) {
-                                val maxX = (size.width * (newScale - 1f)) / 2f
-                                val maxY = (size.height * (newScale - 1f)) / 2f
-                                val nextX = (offset.x + pan.x).coerceIn(-maxX, maxX)
-                                val nextY = (offset.y + pan.y).coerceIn(-maxY, maxY)
-                                offset = Offset(nextX, nextY)
-                            } else {
-                                offset = Offset.Zero
-                            }
-                        }
-                    }
-                    .pointerInput(item.id) {
-                        detectTapGestures(
-                            onTap = { showControls = !showControls },
-                            onDoubleTap = {
-                                if (scale > 1.2f) {
-                                    scale = 1f
-                                    offset = Offset.Zero
-                                } else {
-                                    scale = 2.4f
-                                    offset = Offset.Zero
-                                }
-                            }
-                        )
-                    },
+                    .clipToBounds(),
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
@@ -570,18 +541,11 @@ private fun FullScreenMemoryDialog(
                         .build(),
                     contentDescription = item.dateLabel,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            translationX = offset.x
-                            translationY = offset.y
-                        }
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
-            if (showControls) {
+            if (true) {
                 if (isCurrentlyLandscape) {
                     // En horizontal: una sola barra superior fina y una sola barra inferior fina
                     // para dejar casi toda la pantalla libre para la foto

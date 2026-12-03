@@ -8,7 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -176,13 +178,20 @@ class MainActivity : ComponentActivity() {
 
                         LauncherRoute.WHATSAPP_SIMPLE -> {
                             val app = application as SeniorLauncherApp
+                            val ttsHelper = remember { com.seniorlauncher.domain.SeniorTtsHelper(app) }
+                            val speechHelper = remember { com.seniorlauncher.domain.SpeechRecognitionHelper(app) }
+                            DisposableEffect(Unit) {
+                                onDispose {
+                                    ttsHelper.shutdown()
+                                }
+                            }
                             val whatsAppViewModel: com.seniorlauncher.ui.whatsapp.WhatsAppViewModel = viewModel(
                                 factory = com.seniorlauncher.ui.whatsapp.WhatsAppViewModel.Factory(
                                     app.whatsAppRepository,
                                     app.contactRepository,
                                     app.dataStore,
-                                    com.seniorlauncher.domain.SeniorTtsHelper(this@MainActivity),
-                                    com.seniorlauncher.domain.SpeechRecognitionHelper(this@MainActivity)
+                                    ttsHelper,
+                                    speechHelper
                                 )
                             )
                             com.seniorlauncher.ui.whatsapp.WhatsAppSimpleScreen(

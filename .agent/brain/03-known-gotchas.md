@@ -15,8 +15,6 @@
 
 ## Deuda Técnica y Hallazgos Detectados en Auditoría Inicial
 7. **[RESUELTO] Credenciales Telegram y OTA en primer plano:** Retirados `DEFAULT_BOT_TOKEN`/`DEFAULT_CHAT_ID` en `SeniorAnalyticsManager.kt`, silenciada instalación OTA en `SeniorAnalyticsReceiver` (solo aviso al cuidador) y sanitizados logs/POST en `TelegramNoteService.kt`.
-8. **Fugas de `TextToSpeech` y `Media3 ExoPlayer`:**
-   - `:app`: `MainActivity.kt:179-187` instancia `SeniorTtsHelper(this@MainActivity)` y `SpeechRecognitionHelper(this@MainActivity)` dentro de recomposición (`WhatsAppViewModel.Factory`), filtrando TTS y reteniendo contexto de `Activity`; además `SeniorTtsHelper.kt` no fija `setSpeechRate(0.85f–0.90f)`.
-   - `:mi-dia`: `RadioPlayerManager` y `DailySpeechNarrator` solo se liberan en `MiDiaApp.onTerminate()` (nunca ejecutado en Android real).
-10. **Seguridad de Manifiesto en `:mi-dia`:** `mi-dia/src/main/AndroidManifest.xml:20,26` mantiene `allowBackup="true"` (expone DataStore con API keys y `caregiverPin` en plano) y `usesCleartextTraffic="true"`.
-11. **Incumplimientos cognitivos pendientes:** Falta debounce anti-doble-pulsación en `MiDiaViewModel.markMedicationTaken` / `acknowledgeNote`; botones `< 60.dp` y gestos ocultos (`detectTransformGestures`, `onDoubleTap`) en `:mi-dia`; `Toast` efímeros en `SeniorInCallService` / `DialerTrampolineActivity`; mensajes técnicos en UI (`RecuerdosScreen`, `HoyScreen`, `NoticiasScreen`, `ImmichRepository`, `GrandchildCalendarService`, `RadioPlayerManager`, `:app` strings).
+8. **[RESUELTO] Fugas de `TextToSpeech` y `Media3 ExoPlayer`:** `MainActivity.kt` de `:app` usa `remember` con `applicationContext` + `DisposableEffect.onDispose { ttsHelper.shutdown() }` y `SeniorTtsHelper` fija `0.88f`; `MainActivity.kt` de `:mi-dia` detiene radio y narrador en `onDestroy()` cuando `isFinishing`.
+9. **[RESUELTO] Seguridad de Manifiesto en `:mi-dia`:** `mi-dia/src/main/AndroidManifest.xml` endurecido con `allowBackup="false"` y `usesCleartextTraffic="false"`.
+10. **[RESUELTO] Accesibilidad cognitiva crítica:** Añadido `ActionDebounceGuard` en `MiDiaViewModel` (`markMedicationTaken`, `acknowledgeNote`), eliminados gestos ocultos (`detectTransformGestures`/`onDoubleTap`) en `RecuerdosScreen`, retirados `Toast` efímeros en `:app` y purgado vocabulario técnico en `FriendlyMessages` / pantallas de `:mi-dia`.
