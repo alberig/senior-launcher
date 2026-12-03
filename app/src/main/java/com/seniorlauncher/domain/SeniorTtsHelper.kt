@@ -17,6 +17,11 @@ import java.util.Locale
  */
 class SeniorTtsHelper(context: Context) {
 
+    companion object {
+        const val SENIOR_LOCALE_TAG = "es-ES"
+        const val SENIOR_SPEECH_RATE = 0.88f
+    }
+
     private var tts: TextToSpeech? = null
     private var isInitialized = false
 
@@ -26,7 +31,8 @@ class SeniorTtsHelper(context: Context) {
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.forLanguageTag("es-ES")
+                tts?.language = Locale.forLanguageTag(SENIOR_LOCALE_TAG)
+                tts?.setSpeechRate(SENIOR_SPEECH_RATE)
                 isInitialized = true
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {

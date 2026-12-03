@@ -227,9 +227,13 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val criticalActionGuard = ActionDebounceGuard(cooldownMs = 1500L)
+
     fun acknowledgeNote() {
+        val note = lastNote.value ?: return
+        if (note.acknowledged) return
+        if (!criticalActionGuard.tryAcquire("ack_note_${note.updateId}")) return
         viewModelScope.launch {
-            val note = lastNote.value ?: return@launch
             configStore.acknowledgeCaregiverNote()
             val cfg = configStore.getConfig()
             val name = cfg.seniorName.ifBlank { "Tu madre" }
@@ -273,6 +277,7 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun markMedicationTaken(item: MedicationItem) {
+        if (!criticalActionGuard.tryAcquire("med_${item.id}")) return
         viewModelScope.launch {
             val nowMillis = System.currentTimeMillis()
             val todayEpoch = java.time.LocalDate.now().toEpochDay()
