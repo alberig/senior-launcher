@@ -24,3 +24,4 @@ out/
 /*.xml
 /*.json
 backup_safety/
+.agent/artifacts/

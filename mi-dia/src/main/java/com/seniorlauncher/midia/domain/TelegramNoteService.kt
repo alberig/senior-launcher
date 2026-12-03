@@ -101,32 +101,45 @@ object TelegramNoteService {
             }
             newestNote
         } catch (e: Exception) {
-            Log.e(TAG, "Error consultando notas de Telegram", e)
+            Log.e(TAG, "Error consultando notas de Telegram: ${e.javaClass.simpleName}")
             null
         }
     }
 
+    internal fun buildSendMessagePostBody(chatId: String, text: String): String {
+        val encodedChatId = URLEncoder.encode(chatId, "UTF-8")
+        val encodedText = URLEncoder.encode(text, "UTF-8")
+        return "chat_id=$encodedChatId&text=$encodedText"
+    }
+
     /**
-     * Envía un aviso breve al chat del cuidador en Telegram.
+     * Envía un aviso breve al chat del cuidador en Telegram por POST (sin exponer chat_id/text en URL).
      */
     suspend fun sendCaregiverMessage(config: MiDiaConfig, text: String): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured(config)) return@withContext false
         try {
             val token = config.telegramBotToken.trim()
             val chatId = config.telegramChatId.trim()
-            val encoded = URLEncoder.encode(text, "UTF-8")
-            val url = "https://api.telegram.org/bot$token/sendMessage?chat_id=$chatId&text=$encoded"
+            val postBody = buildSendMessagePostBody(chatId, text)
+            val url = "https://api.telegram.org/bot$token/sendMessage"
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
                 connectTimeout = 10000
                 readTimeout = 10000
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
             }
             try {
+                conn.outputStream.use { os ->
+                    os.write(postBody.toByteArray(Charsets.UTF_8))
+                    os.flush()
+                }
                 conn.responseCode in 200..299
             } finally {
                 conn.disconnect()
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error enviando aviso a Telegram", e)
+            Log.e(TAG, "Error enviando aviso a Telegram: ${e.javaClass.simpleName}")
             false
         }
     }
