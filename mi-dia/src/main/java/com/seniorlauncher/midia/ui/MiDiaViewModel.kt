@@ -33,6 +33,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+internal fun hasCalendarDayChanged(previous: java.time.LocalDate, current: java.time.LocalDate): Boolean {
+    return previous != current
+}
+
 data class MiDiaUiState(
     val isLoading: Boolean = true,
     val period: PeriodContext = SeasonAndPeriodEngine.buildPeriodContext("Isabel"),
@@ -229,6 +233,19 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
 
     private val criticalActionGuard = ActionDebounceGuard(cooldownMs = 1500L)
 
+    private val _currentDate = MutableStateFlow(java.time.LocalDate.now())
+    val currentDate: StateFlow<java.time.LocalDate> = _currentDate.asStateFlow()
+
+    fun refreshDateIfChanged() {
+        val today = java.time.LocalDate.now()
+        if (hasCalendarDayChanged(_currentDate.value, today)) {
+            _currentDate.value = today
+            viewModelScope.launch {
+                refreshAllRemote(configStore.getConfig())
+            }
+        }
+    }
+
     fun acknowledgeNote() {
         val note = lastNote.value ?: return
         if (note.acknowledged) return
@@ -241,6 +258,13 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
                 cfg,
                 "👍 $name ha leído tu nota en Mi Día: \"${note.text}\""
             )
+        }
+    }
+
+    fun clearCaregiverNote() {
+        if (!criticalActionGuard.tryAcquire("clear_note")) return
+        viewModelScope.launch {
+            configStore.clearCaregiverNote()
         }
     }
 

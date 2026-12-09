@@ -105,7 +105,38 @@ private fun MiDiaRoot(
     val lastNote by viewModel.lastNote.collectAsStateWithLifecycle()
     val brainDoneEpochDays by viewModel.brainDoneEpochDays.collectAsStateWithLifecycle()
     val medicationHistory by viewModel.medicationHistory.collectAsStateWithLifecycle()
-    val isBrainDoneToday = brainDoneEpochDays.contains(java.time.LocalDate.now().toEpochDay())
+    val currentDate by viewModel.currentDate.collectAsStateWithLifecycle()
+    val isBrainDoneToday = brainDoneEpochDays.contains(currentDate.toEpochDay())
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshDateIfChanged()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    DisposableEffect(context) {
+        val dateFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        val dateReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                viewModel.refreshDateIfChanged()
+            }
+        }
+        context.registerReceiver(dateReceiver, dateFilter)
+        onDispose {
+            runCatching { context.unregisterReceiver(dateReceiver) }
+        }
+    }
     val todayMedications = MedicationEngine.getTodayMedications(
         medications = config.medications,
         history = medicationHistory
@@ -270,6 +301,7 @@ private fun MiDiaRoot(
                                     onSpeakDay = { viewModel.speakFullDay() },
                                     onSpeakText = { viewModel.speakText(it) },
                                     onAcknowledgeNote = { viewModel.acknowledgeNote() },
+                                    onClearNote = { viewModel.clearCaregiverNote() },
                                     onMarkMedicationTaken = { viewModel.markMedicationTaken(it) },
                                     onUndoMedicationTaken = { viewModel.undoMedicationTaken(it) },
                                     onRevealProverb = { viewModel.revealProverb() },
