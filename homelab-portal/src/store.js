@@ -10,27 +10,70 @@ class PortalStore {
     this.state = this._load();
   }
 
-  _defaultState() {
+  _defaultDevice(id, label = null) {
     return {
+      id,
+      label: label || (id === 'mama' ? 'Móvil de Mamá' : id),
+      updateChannel: id === 'pruebas' ? 'beta' : 'stable',
+      targetReleaseTag: '',
       appConfig: { revision: 0, updatedAt: null, config: null },
       miDiaConfig: { revision: 0, updatedAt: null, config: null },
-      whatsapp: {
-        allowGroups: false,
-        allowedChatIds: [], // Vacío = permitir todos los chats individuales; si tiene IDs, solo esos
-        chats: {}, // chatId -> { id, name, isGroup, unreadCount, lastMessagePreview, lastTimestamp }
-        messages: {} // chatId -> Array<{ id, fromMe, senderName, type, text, mediaId, mimeType, timestamp }>
+      telemetry: {
+        appVersion: '',
+        appVersionCode: 0,
+        miDiaVersion: '',
+        miDiaVersionCode: 0,
+        isDeviceOwner: false,
+        lastSeenApp: null,
+        lastSeenMiDia: null
+      },
+      policy: {
+        hideOfficialWhatsApp: false,
+        silentOtaEnabled: true,
+        osUpdateWindowStartHour: 2,
+        osUpdateWindowEndHour: 5
       }
     };
+  }
+
+  _defaultState() {
+    return {
+      devices: {
+        mama: this._defaultDevice('mama', 'Móvil de Mamá')
+      },
+      whatsapp: {
+        allowGroups: false,
+        allowedChatIds: [],
+        chats: {},
+        messages: {}
+      }
+    };
+  }
+
+  _normalizeDeviceId(rawId) {
+    const clean = String(rawId || 'mama')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '');
+    return clean || 'mama';
   }
 
   _load() {
     try {
       if (fs.existsSync(this.stateFile)) {
         const parsed = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
-        return Object.assign(this._defaultState(), parsed);
+        const base = this._defaultState();
+        // Migración automática no destructiva desde formato v1 (single-device)
+        if (!parsed.devices && (parsed.appConfig || parsed.miDiaConfig)) {
+          base.devices.mama.appConfig = parsed.appConfig || base.devices.mama.appConfig;
+          base.devices.mama.miDiaConfig = parsed.miDiaConfig || base.devices.mama.miDiaConfig;
+          if (parsed.whatsapp) base.whatsapp = Object.assign(base.whatsapp, parsed.whatsapp);
+          return base;
+        }
+        return Object.assign(base, parsed);
       }
     } catch (_) {
-      // Fallback al estado por defecto si el archivo está corrupto
+      // Fallback al estado por defecto
     }
     return this._defaultState();
   }
@@ -39,12 +82,34 @@ class PortalStore {
     fs.writeFileSync(this.stateFile, JSON.stringify(this.state, null, 2), 'utf8');
   }
 
-  getConfig(target) {
-    return target === 'app' ? this.state.appConfig : this.state.miDiaConfig;
+  ensureDevice(rawId, label = null) {
+    const id = this._normalizeDeviceId(rawId);
+    if (!this.state.devices[id]) {
+      this.state.devices[id] = this._defaultDevice(id, label || id);
+      this._save();
+    } else if (label && label.trim()) {
+      this.state.devices[id].label = label.trim();
+      this._save();
+    }
+    return this.state.devices[id];
   }
 
-  saveConfig(target, configObj, incrementRevision = true) {
-    const slot = target === 'app' ? this.state.appConfig : this.state.miDiaConfig;
+  listDevices() {
+    return Object.values(this.state.devices);
+  }
+
+  getDevice(rawId) {
+    return this.ensureDevice(rawId);
+  }
+
+  getConfig(target, deviceId = 'mama') {
+    const dev = this.ensureDevice(deviceId);
+    return target === 'app' ? dev.appConfig : dev.miDiaConfig;
+  }
+
+  saveConfig(target, configObj, incrementRevision = true, deviceId = 'mama') {
+    const dev = this.ensureDevice(deviceId);
+    const slot = target === 'app' ? dev.appConfig : dev.miDiaConfig;
     const nextRevision = incrementRevision ? (slot.revision || 0) + 1 : Math.max(slot.revision || 0, 1);
     const updated = {
       revision: nextRevision,
@@ -52,20 +117,88 @@ class PortalStore {
       config: configObj
     };
     if (target === 'app') {
-      this.state.appConfig = updated;
+      dev.appConfig = updated;
     } else {
-      this.state.miDiaConfig = updated;
+      dev.miDiaConfig = updated;
     }
     this._save();
     return updated;
   }
 
-  reportInitialConfigFromDevice(target, configObj) {
-    const slot = this.getConfig(target);
+  reportInitialConfigFromDevice(target, configObj, deviceId = 'mama') {
+    const slot = this.getConfig(target, deviceId);
     if (!slot.config) {
-      return this.saveConfig(target, configObj, false);
+      return this.saveConfig(target, configObj, false, deviceId);
     }
     return slot;
+  }
+
+  recordHeartbeat(deviceId, payload = {}) {
+    const dev = this.ensureDevice(deviceId);
+    const nowIso = new Date().toISOString();
+    if (payload.appVersion) {
+      dev.telemetry.appVersion = String(payload.appVersion);
+      dev.telemetry.lastSeenApp = nowIso;
+    }
+    if (typeof payload.appVersionCode === 'number') {
+      dev.telemetry.appVersionCode = payload.appVersionCode;
+    }
+    if (payload.miDiaVersion) {
+      dev.telemetry.miDiaVersion = String(payload.miDiaVersion);
+      dev.telemetry.lastSeenMiDia = nowIso;
+    }
+    if (typeof payload.miDiaVersionCode === 'number') {
+      dev.telemetry.miDiaVersionCode = payload.miDiaVersionCode;
+    }
+    if (typeof payload.isDeviceOwner === 'boolean') {
+      dev.telemetry.isDeviceOwner = payload.isDeviceOwner;
+    }
+    this._save();
+    return {
+      deviceId: dev.id,
+      updateChannel: dev.updateChannel,
+      targetReleaseTag: dev.targetReleaseTag,
+      policy: dev.policy
+    };
+  }
+
+  updateDevicePolicy(deviceId, updates = {}) {
+    const dev = this.ensureDevice(deviceId);
+    if (typeof updates.label === 'string' && updates.label.trim()) {
+      dev.label = updates.label.trim();
+    }
+    if (typeof updates.updateChannel === 'string' && updates.updateChannel.trim()) {
+      dev.updateChannel = updates.updateChannel.trim();
+    }
+    if (typeof updates.targetReleaseTag === 'string') {
+      dev.targetReleaseTag = updates.targetReleaseTag.trim();
+    }
+    if (typeof updates.hideOfficialWhatsApp === 'boolean') {
+      dev.policy.hideOfficialWhatsApp = updates.hideOfficialWhatsApp;
+    }
+    if (typeof updates.silentOtaEnabled === 'boolean') {
+      dev.policy.silentOtaEnabled = updates.silentOtaEnabled;
+    }
+    if (typeof updates.osUpdateWindowStartHour === 'number') {
+      dev.policy.osUpdateWindowStartHour = Math.max(0, Math.min(23, updates.osUpdateWindowStartHour));
+    }
+    if (typeof updates.osUpdateWindowEndHour === 'number') {
+      dev.policy.osUpdateWindowEndHour = Math.max(0, Math.min(23, updates.osUpdateWindowEndHour));
+    }
+    this._save();
+    return dev;
+  }
+
+  cloneDeviceConfig(sourceId, targetId) {
+    const src = this.ensureDevice(sourceId);
+    const dst = this.ensureDevice(targetId);
+    if (src.appConfig.config) {
+      this.saveConfig('app', JSON.parse(JSON.stringify(src.appConfig.config)), true, dst.id);
+    }
+    if (src.miDiaConfig.config) {
+      this.saveConfig('mi-dia', JSON.parse(JSON.stringify(src.miDiaConfig.config)), true, dst.id);
+    }
+    return this.getDevice(dst.id);
   }
 
   getWhatsAppSettings() {
@@ -158,7 +291,6 @@ class PortalStore {
         mimeType,
         timestamp
       });
-      // Mantener los últimos 100 mensajes por chat
       this.state.whatsapp.messages[chatId] = list.slice(-100);
     }
     this._save();
@@ -197,9 +329,7 @@ class PortalStore {
     if (fs.existsSync(metaPath)) {
       try {
         mimeType = JSON.parse(fs.readFileSync(metaPath, 'utf8')).mimeType || mimeType;
-      } catch (_) {
-        // Ignorar
-      }
+      } catch (_) {}
     }
     return { filePath, mimeType };
   }

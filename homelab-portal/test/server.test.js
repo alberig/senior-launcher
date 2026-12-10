@@ -70,3 +70,23 @@ test('createApp acepta cabecera X-Authentik-Username en /admin/api/whoami y rech
     server.close();
   }
 });
+
+test('PortalStore gestiona N dispositivos con versiones independientes y clonado', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-multi-'));
+  const store = new PortalStore(tmpDir);
+
+  store.ensureDevice('pruebas', 'Samsung A12 Pruebas');
+  store.ensureDevice('abuelo', 'Móvil Abuelo');
+  assert.equal(store.listDevices().length, 3);
+
+  store.saveConfig('mi-dia', { seniorName: 'Pruebas', cityName: 'Bilbao' }, true, 'pruebas');
+  store.recordHeartbeat('pruebas', { appVersion: '1.3', appVersionCode: 4, isDeviceOwner: true });
+  store.recordHeartbeat('mama', { appVersion: '1.2', appVersionCode: 3, isDeviceOwner: false });
+
+  assert.equal(store.getDevice('pruebas').telemetry.appVersion, '1.3');
+  assert.equal(store.getDevice('mama').telemetry.appVersion, '1.2');
+  assert.equal(store.getDevice('pruebas').telemetry.isDeviceOwner, true);
+
+  store.cloneDeviceConfig('pruebas', 'mama');
+  assert.equal(store.getConfig('mi-dia', 'mama').config.cityName, 'Bilbao');
+});

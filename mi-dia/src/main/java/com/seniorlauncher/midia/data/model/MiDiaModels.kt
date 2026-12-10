@@ -139,6 +139,7 @@ data class MiDiaConfig(
     // Portal Remoto del Cuidador (Homelab)
     val portalBaseUrl: String = "",
     val portalApiKey: String = "",
+    val portalDeviceId: String = "mama",
     val portalConfigRevision: Long = 0L
 )
 

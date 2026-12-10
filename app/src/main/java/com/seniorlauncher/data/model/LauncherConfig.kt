@@ -31,6 +31,7 @@ data class LauncherConfig(
     val lastCaregiverReportEpochDay: Long = 0L,
     val portalBaseUrl: String = "",
     val portalApiKey: String = "",
+    val portalDeviceId: String = "mama",
     val portalConfigRevision: Long = 0L,
     val useHomelabWhatsAppBridge: Boolean = false
 )

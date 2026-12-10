@@ -419,7 +419,9 @@ fun CaregiverDashboardScreen(
                 )
                 var portalUrlInput by remember(launcherCfg.portalBaseUrl) { mutableStateOf(launcherCfg.portalBaseUrl) }
                 var portalKeyInput by remember(launcherCfg.portalApiKey) { mutableStateOf(launcherCfg.portalApiKey) }
+                var portalDeviceIdInput by remember(launcherCfg.portalDeviceId) { mutableStateOf(launcherCfg.portalDeviceId) }
                 var useWaBridge by remember(launcherCfg.useHomelabWhatsAppBridge) { mutableStateOf(launcherCfg.useHomelabWhatsAppBridge) }
+                val isDeviceOwner = remember { com.seniorlauncher.domain.DeviceOwnerPolicyManager.isDeviceOwner(context) }
                 var portalFeedback by remember { mutableStateOf<String?>(null) }
 
                 Card(
@@ -431,10 +433,22 @@ fun CaregiverDashboardScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        Text(
+                            text = if (isDeviceOwner) "🛡️ Modo Device Owner (MDM): ACTIVO (OTA silencioso disponible)" else "⚠️ Modo Usuario Normal (sin Device Owner)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isDeviceOwner) SeniorPalette.CallGreen else extraColors.accentText
+                        )
+                        androidx.compose.material3.OutlinedTextField(
+                            value = portalDeviceIdInput,
+                            onValueChange = { portalDeviceIdInput = it },
+                            label = { Text("ID de este teléfono (ej: mama, pruebas)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
                         androidx.compose.material3.OutlinedTextField(
                             value = portalUrlInput,
                             onValueChange = { portalUrlInput = it },
-                            label = { Text("URL del Portal (ej: https://portal.patunet.eu)") },
+                            label = { Text("URL del Portal (ej: https://cuidador.patunet.eu)") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )
@@ -463,8 +477,13 @@ fun CaregiverDashboardScreen(
                         OutlinedButton(
                             onClick = {
                                 portalScope.launch {
-                                    appInstance.dataStore.savePortalSettings(portalUrlInput, portalKeyInput, useWaBridge)
-                                    portalFeedback = "✅ Ajustes del Portal guardados."
+                                    appInstance.dataStore.savePortalSettings(
+                                        baseUrl = portalUrlInput,
+                                        apiKey = portalKeyInput,
+                                        useBridge = useWaBridge,
+                                        deviceId = portalDeviceIdInput
+                                    )
+                                    portalFeedback = "✅ Ajustes del Portal guardados (${portalDeviceIdInput.ifBlank { "mama" }})."
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()

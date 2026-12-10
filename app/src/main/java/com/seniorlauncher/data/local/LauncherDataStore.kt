@@ -58,6 +58,7 @@ class LauncherDataStore(private val context: Context) {
         val LAST_CAREGIVER_REPORT_EPOCH_DAY = longPreferencesKey("last_caregiver_report_epoch_day")
         val PORTAL_BASE_URL = stringPreferencesKey("portal_base_url")
         val PORTAL_API_KEY = stringPreferencesKey("portal_api_key")
+        val PORTAL_DEVICE_ID = stringPreferencesKey("portal_device_id")
         val PORTAL_CONFIG_REVISION = longPreferencesKey("portal_config_revision")
         val USE_HOMELAB_WHATSAPP_BRIDGE = booleanPreferencesKey("use_homelab_whatsapp_bridge")
     }
@@ -97,15 +98,22 @@ class LauncherDataStore(private val context: Context) {
             lastCaregiverReportEpochDay = prefs[Keys.LAST_CAREGIVER_REPORT_EPOCH_DAY] ?: 0L,
             portalBaseUrl = prefs[Keys.PORTAL_BASE_URL].orEmpty(),
             portalApiKey = prefs[Keys.PORTAL_API_KEY].orEmpty(),
+            portalDeviceId = prefs[Keys.PORTAL_DEVICE_ID]?.takeIf { it.isNotBlank() } ?: "mama",
             portalConfigRevision = prefs[Keys.PORTAL_CONFIG_REVISION] ?: 0L,
             useHomelabWhatsAppBridge = prefs[Keys.USE_HOMELAB_WHATSAPP_BRIDGE] ?: false
         )
     }
 
-    suspend fun savePortalSettings(baseUrl: String, apiKey: String, useBridge: Boolean) {
+    suspend fun savePortalSettings(
+        baseUrl: String,
+        apiKey: String,
+        useBridge: Boolean,
+        deviceId: String = "mama"
+    ) {
         context.launcherDataStore.edit { prefs ->
             prefs[Keys.PORTAL_BASE_URL] = baseUrl.trim()
             prefs[Keys.PORTAL_API_KEY] = apiKey.trim()
+            prefs[Keys.PORTAL_DEVICE_ID] = deviceId.trim().ifBlank { "mama" }
             prefs[Keys.USE_HOMELAB_WHATSAPP_BRIDGE] = useBridge
         }
     }

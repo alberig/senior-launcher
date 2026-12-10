@@ -188,6 +188,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- Receptor Device Owner / MDM ligero para OTA silencioso y ventana nocturna de SO -->
+        <receiver
+            android:name=".domain.SeniorDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin_policies" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Proveedor de archivos seguro para compartir copias de seguridad portátiles -->
         <provider
             android:name="androidx.core.content.FileProvider"

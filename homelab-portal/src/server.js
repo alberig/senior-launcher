@@ -84,31 +84,44 @@ function createApp(options = {}) {
   });
 
   // ---------------------------------------------------------------------------
-  // API Móvil (/api/v1/*) autenticada con X-API-Key
+  // API Móvil (/api/v1/*) autenticada con X-API-Key + X-Device-Id
   // ---------------------------------------------------------------------------
-  app.get('/api/v1/config/app', requireDeviceApiKey, (_req, res) => {
-    res.json(store.getConfig('app'));
+  function getReqDeviceId(req) {
+    return req.header('X-Device-Id') || req.query.deviceId || 'mama';
+  }
+
+  app.post('/api/v1/device/heartbeat', requireDeviceApiKey, (req, res) => {
+    const deviceId = getReqDeviceId(req);
+    res.json(store.recordHeartbeat(deviceId, req.body || {}));
+  });
+
+  app.get('/api/v1/config/app', requireDeviceApiKey, (req, res) => {
+    const deviceId = getReqDeviceId(req);
+    res.json(store.getConfig('app', deviceId));
   });
 
   app.post('/api/v1/config/app/report', requireDeviceApiKey, (req, res) => {
+    const deviceId = getReqDeviceId(req);
     const configObj = req.body && req.body.config ? req.body.config : req.body;
     if (!configObj || typeof configObj !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    const result = store.reportInitialConfigFromDevice('app', configObj);
+    const result = store.reportInitialConfigFromDevice('app', configObj, deviceId);
     return res.json(result);
   });
 
-  app.get('/api/v1/config/mi-dia', requireDeviceApiKey, (_req, res) => {
-    res.json(store.getConfig('mi-dia'));
+  app.get('/api/v1/config/mi-dia', requireDeviceApiKey, (req, res) => {
+    const deviceId = getReqDeviceId(req);
+    res.json(store.getConfig('mi-dia', deviceId));
   });
 
   app.post('/api/v1/config/mi-dia/report', requireDeviceApiKey, (req, res) => {
+    const deviceId = getReqDeviceId(req);
     const configObj = req.body && req.body.config ? req.body.config : req.body;
     if (!configObj || typeof configObj !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    const result = store.reportInitialConfigFromDevice('mi-dia', configObj);
+    const result = store.reportInitialConfigFromDevice('mi-dia', configObj, deviceId);
     return res.json(result);
   });
 
@@ -241,29 +254,49 @@ function createApp(options = {}) {
     res.json({ authenticated: true, user: req.adminUser, via: req.authVia });
   });
 
-  app.get('/admin/api/overview', requireAdminAuth, (_req, res) => {
+  app.get('/admin/api/overview', requireAdminAuth, (req, res) => {
+    const deviceId = req.query.deviceId || 'mama';
+    const device = store.getDevice(deviceId);
     res.json({
-      appConfig: store.getConfig('app'),
-      miDiaConfig: store.getConfig('mi-dia'),
+      devices: store.listDevices(),
+      activeDevice: device,
+      appConfig: device.appConfig,
+      miDiaConfig: device.miDiaConfig,
       whatsappSettings: store.getWhatsAppSettings(),
       chats: store.listAllowedChats()
     });
   });
 
+  app.post('/admin/api/devices', requireAdminAuth, (req, res) => {
+    const { id, label } = req.body || {};
+    if (!id || !String(id).trim()) return res.status(400).json({ error: 'missing_device_id' });
+    res.json(store.ensureDevice(id, label));
+  });
+
+  app.put('/admin/api/devices/:deviceId/policy', requireAdminAuth, (req, res) => {
+    res.json(store.updateDevicePolicy(req.params.deviceId, req.body || {}));
+  });
+
+  app.post('/admin/api/devices/:sourceId/clone-to/:targetId', requireAdminAuth, (req, res) => {
+    res.json(store.cloneDeviceConfig(req.params.sourceId, req.params.targetId));
+  });
+
   app.put('/admin/api/config/app', requireAdminAuth, (req, res) => {
+    const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
     const configObj = req.body && req.body.config ? req.body.config : req.body;
     if (!configObj || typeof configObj !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    res.json(store.saveConfig('app', configObj, true));
+    res.json(store.saveConfig('app', configObj, true, deviceId));
   });
 
   app.put('/admin/api/config/mi-dia', requireAdminAuth, (req, res) => {
+    const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
     const configObj = req.body && req.body.config ? req.body.config : req.body;
     if (!configObj || typeof configObj !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    res.json(store.saveConfig('mi-dia', configObj, true));
+    res.json(store.saveConfig('mi-dia', configObj, true, deviceId));
   });
 
   app.put('/admin/api/whatsapp/settings', requireAdminAuth, (req, res) => {

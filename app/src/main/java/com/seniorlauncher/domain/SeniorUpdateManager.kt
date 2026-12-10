@@ -203,6 +203,10 @@ object SeniorUpdateManager {
      */
     fun installApk(context: Context, apkFile: File): Boolean {
         if (!apkFile.exists() || apkFile.length() <= 0L) return false
+        // Si Inicio Fácil es Device Owner, instalación 100% silenciosa sin ningún prompt a la usuaria
+        if (DeviceOwnerPolicyManager.installApkSilentlyIfDeviceOwner(context, apkFile)) {
+            return true
+        }
         return try {
             installViaIntent(context, apkFile)
             true

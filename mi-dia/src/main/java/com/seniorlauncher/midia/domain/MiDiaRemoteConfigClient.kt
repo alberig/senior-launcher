@@ -38,6 +38,7 @@ object MiDiaRemoteConfigClient {
             parsed.copy(
                 portalBaseUrl = parsed.portalBaseUrl.ifBlank { localConfig.portalBaseUrl },
                 portalApiKey = parsed.portalApiKey.ifBlank { localConfig.portalApiKey },
+                portalDeviceId = parsed.portalDeviceId.ifBlank { localConfig.portalDeviceId },
                 portalConfigRevision = remoteRevision
             )
         }.getOrNull()
@@ -46,6 +47,7 @@ object MiDiaRemoteConfigClient {
     suspend fun fetchRemoteConfigIfNewer(localConfig: MiDiaConfig): MiDiaConfig? = withContext(Dispatchers.IO) {
         val baseUrl = localConfig.portalBaseUrl.trim().trimEnd('/')
         val apiKey = localConfig.portalApiKey.trim()
+        val deviceId = localConfig.portalDeviceId.trim().ifBlank { "mama" }
         if (baseUrl.isEmpty() || apiKey.isEmpty()) return@withContext null
 
         var conn: HttpURLConnection? = null
@@ -55,6 +57,7 @@ object MiDiaRemoteConfigClient {
                 connectTimeout = 10_000
                 readTimeout = 15_000
                 setRequestProperty("X-API-Key", apiKey)
+                setRequestProperty("X-Device-Id", deviceId)
                 setRequestProperty("Accept", "application/json")
             }
             if (conn.responseCode !in 200..299) return@withContext null
@@ -71,6 +74,7 @@ object MiDiaRemoteConfigClient {
     suspend fun reportCurrentConfig(localConfig: MiDiaConfig): Boolean = withContext(Dispatchers.IO) {
         val baseUrl = localConfig.portalBaseUrl.trim().trimEnd('/')
         val apiKey = localConfig.portalApiKey.trim()
+        val deviceId = localConfig.portalDeviceId.trim().ifBlank { "mama" }
         if (baseUrl.isEmpty() || apiKey.isEmpty()) return@withContext false
 
         var conn: HttpURLConnection? = null
@@ -82,6 +86,7 @@ object MiDiaRemoteConfigClient {
                 connectTimeout = 10_000
                 readTimeout = 15_000
                 setRequestProperty("X-API-Key", apiKey)
+                setRequestProperty("X-Device-Id", deviceId)
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             }
             conn.outputStream.use { os ->
