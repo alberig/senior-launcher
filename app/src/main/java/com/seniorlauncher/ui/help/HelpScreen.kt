@@ -117,8 +117,23 @@ fun HelpScreen(
                 }
 
                 HelpCard(
+                    title = "Mi Día · Recuerdos y Noticias",
+                    body = "Pulsa el botón naranja «Mi Día» para ver el tiempo, tus pastillas, dónde está tu nieto, las fotos de recuerdos, la radio y las noticias."
+                )
+
+                HelpCard(
+                    title = "Alarma, Citas y Llamadas perdidas",
+                    body = "Arriba en la pantalla tienes el botón «Alarma» para poner un aviso con hora, tus próximas citas y un aviso si tienes llamadas sin contestar."
+                )
+
+                HelpCard(
                     title = "Botón rojo EMERGENCIA",
-                    body = "Si necesitas ayuda urgente, mantén pulsado el botón rojo durante 3 segundos. Se iniciará una cuenta atrás de 20 segundos que puedes cancelar en cualquier momento con un solo toque. Al terminar, enviará de inmediato un SMS con tu posición a tus familiares y abrirá el 112 en el teléfono."
+                    body = "Si necesitas ayuda urgente, pulsa el botón rojo «EMERGENCIA». Empieza una cuenta atrás de 20 segundos que puedes parar en cualquier momento. Al terminar, avisa por mensaje a tu familia y deja el 112 listo en el teléfono: solo tienes que pulsar el botón verde para llamar."
+                )
+
+                HelpCard(
+                    title = "Si algo no sale o te pierdes",
+                    body = "Pulsa siempre el botón grande «Volver» o «Inicio» arriba para regresar a la pantalla principal con tranquilidad."
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

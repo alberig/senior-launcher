@@ -1,45 +1,38 @@
-# Inicio Fácil — Launcher Android para Personas Mayores
+# Senior Launcher — Inicio Fácil (`:app`), Mi Día (`:mi-dia`) y Portal Homelab (`homelab-portal/`)
 
-Launcher (pantalla de inicio) para Android desarrollado con **Kotlin + Jetpack Compose (Material 3)** y arquitectura **MVVM**, diseñado específicamente para personas mayores con poca experiencia tecnológica.
+Suite Android + Portal Homelab diseñada para una persona mayor (74 años) sin conocimientos técnicos, priorizando sencillez, fiabilidad, privacidad y cero miedo.
 
-## Características principales
+## Módulos
+1. **`:app` — Inicio Fácil (`com.seniorlauncher`)**
+   - Pantalla principal con accesos grandes (Llamar, WhatsApp, Cámara, Fotos, Instagram, Mis Apps), botón naranja a **Mi Día**, **Alarma**, **Citas** y aviso de **Llamadas perdidas**.
+   - **EMERGENCIA (SOS):** 1 toque abre una cuenta atrás cancelable de **20 segundos**. Al finalizar, abre el marcador telefónico con el **112** preparado (pulsar el botón verde para llamar) y envía SMS en paralelo con ubicación a los contactos SOS.
+   - **Pantalla de llamada gigante (`SeniorInCallService`):** contestar y colgar con un toque; los contactos favoritos suenan siempre (incluso en silencio/No molestar), el resto respeta el perfil del teléfono.
+   - **WhatsApp sencillo + Puente Homelab opcional:** lectura en voz alta pausada (`0.88f`) y reproducción de fotos/audios sin abrir el WhatsApp oficial (que permanece instalado sin ocultar para seguir recibiendo llamadas y videollamadas).
+2. **`:mi-dia` — Mi Día (`com.seniorlauncher.midia`)**
+   - Orientación diaria: fecha, momento del día, tiempo (Open-Meteo), medicación visual, refrán diario, **¿Dónde está Bruno?** (Bruno-Sync), **Recuerdos / Marco de fotos** (Immich), **Radio** (Media3 ExoPlayer), **Noticias** (RSS), **Juego Mental** y notas de la familia vía Telegram.
+3. **`homelab-portal/` — Portal Remoto del Cuidador + Puente WhatsApp (Docker)**
+   - Portal web multi-dispositivo (N teléfonos ilimitados) con formularios visuales, importación de JSON de versiones anteriores, políticas MDM y autenticación delegada en **Authentik** (`AUTHENTIK_TRUST_PROXY=true` + `AUTHENTIK_ALLOWED_USERS` + `TRUSTED_PROXY_IPS`).
+   - **Aviso sobre WAHA (`devlikeapro/waha`):** utiliza automatización no oficial de WhatsApp Web (motor `WEBJS`). Existe riesgo de bloqueo de cuenta si se abusa; todos los chats y adjuntos pasan por tu servidor doméstico. Haz siempre copia de seguridad de WhatsApp antes de vincular una cuenta real.
 
-- **Simplicidad extrema y Accesibilidad Gerontológica:** Pantalla principal sin gestos ocultos, con botones gigantes (`>= 72dp`), contraste WCAG AAA, adaptación fluida a `fontScale 1.0` hasta `2.0` y modo noche de alto contraste sobre negro puro.
-- **Cabecera clara:** Reloj gigante, fecha completa en español, estado de batería con aviso de recarga, acceso a Alarma simplificada y barra de Citas médicas/agenda para hoy y mañana.
-- **6 accesos principales adaptados:** Llamar (con confirmación de foto y nombre), WhatsApp Ultra-Sencillo con dictado por voz y TTS, Cámara, Fotos, Instagram y Mis Apps (autorizadas por el cuidador).
-- **Flujo SOS de máxima seguridad:** Botón rojo fijo con activación por pulsación mantenida de 3s (con tolerancia a temblor esencial), cuenta atrás cancelable de 20 segundos, apertura inmediata del marcador del sistema con el 112 preparado (sin bucles de selección de apps ni bloqueo por SMS) y envío paralelo en segundo plano de SMS con ubicación GPS a contactos SOS.
-- **Modo Cuidador y Gestión de Permisos:** Todos los permisos del sistema (Llamadas, SMS, Ubicación, Contactos, Registro de llamadas, Calendario, Micrófono, Notificaciones, etc.) se gestionan desde el Modo Cuidador y el Onboarding inicial para que la persona mayor nunca vea ventanas emergentes de permisos del sistema.
-- **Gestión avanzada de llamadas:** Integración con `InCallService` (botones gigantes para contestar/colgar con opción de desactivarlo para usar el marcador del sistema) y `CallRingerManager` con soporte de modo "No Molestar" (DND), garantizando que los contactos favoritos suenen siempre con volumen audible.
-- **Ayuda contextual:** Pantalla de ayuda con textos que reflejan fielmente los nombres, colores y botones visibles configurados en el launcher.
-- **Copia de seguridad y privacidad:** Exportación e importación en JSON de toda la configuración, contactos y alarmas (excluyendo mensajes privados de WhatsApp).
+## Datos que salen del móvil y cómo desactivar la gestión remota
+- **Portal Homelab (`https://cuidador.patunet.eu`):** configuración JSON, `deviceId`, versiones instaladas y (si se activa) puente WhatsApp. **Cómo desactivar:** deja vacía la *URL del Portal* en el Panel del Cuidador de `:app` y `:mi-dia`.
+- **Immich / Bruno-Sync / Telegram / Open-Meteo / RSS / GitHub Releases:** solo se consultan si están configurados; sin red, las apps degradan localmente con mensajes amables.
 
-> **Aviso importante:** La llamada real de emergencia (`112` o número configurado) y el envío real de SMS deben probarse en un **teléfono físico real con tarjeta SIM activa**, ya que el emulador no cursa llamadas reales a la red de emergencias.
+## Gestión Remota con Device Owner (MDM opcional)
+Permite únicamente **actualizaciones OTA 100% silenciosas** (sin prompts, bloqueadas durante llamadas y en horario diurno) y **ventana nocturna de actualizaciones del SO (02:00–05:00)**. **Nunca** usa Lock Task Mode, modo kiosco ni oculta WhatsApp oficial.
 
----
+- **Requisitos para activar:** quitar temporalmente las cuentas Google del teléfono (`Ajustes → Cuentas`), conectar por USB con depuración ADB y ejecutar:
+  ```bash
+  adb shell dpm set-device-owner com.seniorlauncher/.domain.SeniorDeviceAdminReceiver
+  ```
+  Después puedes volver a añadir la cuenta Google.
+- **Cómo quitar Device Owner:** desde el propio dispositivo o por ADB (`adb shell dpm remove-active-admin com.seniorlauncher/.domain.SeniorDeviceAdminReceiver` en builds debuggable, o restableciendo de fábrica en release).
 
-## Requisitos y Compilación
-
-- **Android Studio** (o JDK 17 + Android SDK con `compileSdk 36`, `minSdk 26`).
-- **Gradle Wrapper** incluido (`./gradlew`).
-
-### Compilar APK de depuración
-```bash
-./gradlew assembleDebug
-```
-
-### Ejecutar tests unitarios
-```bash
-./gradlew testDebugUnitTest
-```
-
-### Instalar en emulador o móvil conectado por ADB
-```bash
-./gradlew installDebug
-```
-
----
-
-## Establecer como Launcher predeterminado
-
-1. Al abrir la app por primera vez, sigue el asistente de 5 pasos; en el **Paso 5** pulsa **«Establecer como Launcher»** (usa `RoleManager` en Android 10+ y los ajustes de inicio en Android 8–9).
-2. También puedes cambiarlo en cualquier momento desde **Ayuda > Configuración (Modo Cuidador) > Fijar como Launcher inicial** o desde los ajustes de Android (*Aplicaciones predeterminadas > Aplicación de inicio*).
+## Compilación, Firma (Keystore) e Instalación
+- El keystore de firma **no se incluye en el repositorio** (`~/.android/debug.keystore` en el PC de desarrollo; guarda una copia de seguridad segura fuera de Git, ya que Android exige la misma firma para actualizar las apps instaladas).
+- Tests unitarios: `./gradlew testDebugUnitTest` y `node --test homelab-portal/test/server.test.js`
+- Instalación por ADB en teléfono de pruebas: `./gradlew installDebug`
+- Despliegue del Portal en Homelab (detrás de proxy HTTPS / Authentik / VPN):
+  ```bash
+  cd homelab-portal && cp .env.example .env && docker compose up -d --build
+  ```
