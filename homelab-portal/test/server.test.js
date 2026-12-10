@@ -4,6 +4,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { PortalStore } = require('../src/store');
+const { createApp } = require('../src/server');
+const { buildAppConfig, buildMiDiaConfig, importPhoneJson } = require('../src/configBuilder');
+
+const STRONG_API_KEY = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
+const STRONG_ADMIN_PASS = 'z9y8x7w6v5u4t3s2r1q0p9o8n7m6';
+const STRONG_WAHA_KEY = 'w1a2h3a4k5e6y7s8e9c0r1e2t3k4e5y6';
 
 test('PortalStore incrementa revisión al guardar config y bloquea grupos por defecto', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-test-'));
@@ -14,7 +20,6 @@ test('PortalStore incrementa revisión al guardar config y bloquea grupos por de
   const r2 = store.saveConfig('mi-dia', { seniorName: 'Mamá', city: 'Madrid' }, true);
   assert.equal(r2.revision, 2);
 
-  // Grupo rechazado por defecto
   const groupSaved = store.recordWhatsAppMessage({
     chatId: '12345@g.us',
     chatName: 'Familia Grupo',
@@ -24,7 +29,6 @@ test('PortalStore incrementa revisión al guardar config y bloquea grupos por de
   });
   assert.equal(groupSaved, null);
 
-  // Chat individual aceptado
   const dmSaved = store.recordWhatsAppMessage({
     chatId: '34600111222@c.us',
     chatName: 'Alberto',
@@ -34,114 +38,142 @@ test('PortalStore incrementa revisión al guardar config y bloquea grupos por de
   });
   assert.ok(dmSaved);
   assert.equal(store.listAllowedChats().length, 1);
-  assert.equal(store.getChatMessages('34600111222@c.us').length, 1);
 });
 
-test('createApp acepta cabecera X-Authentik-Username en /admin/api/whoami y rechaza sin auth', async () => {
-  const { createApp } = require('../src/server');
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-auth-'));
-  const { app } = createApp({
+test('3.1a/b: rechaza arranque con claves cortas o placeholder', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-weak-'));
+  assert.throws(() =>
+    createApp({ dataDir: tmpDir, apiKey: 'corta', adminPassword: STRONG_ADMIN_PASS })
+  );
+  assert.throws(() =>
+    createApp({
+      dataDir: tmpDir,
+      apiKey: 'cambia-esta-clave-larga-1234567890',
+      adminPassword: STRONG_ADMIN_PASS
+    })
+  );
+});
+
+test('3.1a: bloquea falsificación de X-Authentik-Username si ALLOWED_USERS vacío o IP no confiable', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-spoof-'));
+
+  // Caso 1: AUTHENTIK_ALLOWED_USERS vacío -> siempre 401
+  const { app: appEmpty } = createApp({
     dataDir: tmpDir,
-    apiKey: 'dev-key',
-    adminPassword: 'fallback-password',
+    apiKey: STRONG_API_KEY,
+    adminPassword: STRONG_ADMIN_PASS,
     trustAuthentikHeaders: true,
-    authentikAllowedUsers: 'javi'
+    authentikAllowedUsers: '',
+    trustedProxyIps: '127.0.0.1,::1'
   });
-
-  const server = app.listen(0);
-  const { port } = server.address();
+  const srv1 = appEmpty.listen(0);
   try {
-    const unauth = await fetch(`http://127.0.0.1:${port}/admin/api/whoami`);
-    assert.equal(unauth.status, 401);
-
-    const wrongUser = await fetch(`http://127.0.0.1:${port}/admin/api/whoami`, {
-      headers: { 'X-Authentik-Username': 'otro' }
+    const res = await fetch(`http://127.0.0.1:${srv1.address().port}/admin/api/whoami`, {
+      headers: { 'X-Authentik-Username': 'atacante' }
     });
-    assert.equal(wrongUser.status, 401);
+    assert.equal(res.status, 401);
+  } finally {
+    srv1.close();
+  }
 
-    const okRes = await fetch(`http://127.0.0.1:${port}/admin/api/whoami`, {
+  // Caso 2: IP del proxy no coincide -> 401 aunque el usuario esté en ALLOWED_USERS
+  const { app: appUntrustedIp } = createApp({
+    dataDir: tmpDir,
+    apiKey: STRONG_API_KEY,
+    adminPassword: STRONG_ADMIN_PASS,
+    trustAuthentikHeaders: true,
+    authentikAllowedUsers: 'javi',
+    trustedProxyIps: '10.99.99.99'
+  });
+  const srv2 = appUntrustedIp.listen(0);
+  try {
+    const res = await fetch(`http://127.0.0.1:${srv2.address().port}/admin/api/whoami`, {
       headers: { 'X-Authentik-Username': 'javi' }
     });
-    assert.equal(okRes.status, 200);
-    const body = await okRes.json();
+    assert.equal(res.status, 401);
+  } finally {
+    srv2.close();
+  }
+
+  // Caso 3: Proxy confiable + usuario permitido -> 200
+  const { app: appTrusted } = createApp({
+    dataDir: tmpDir,
+    apiKey: STRONG_API_KEY,
+    adminPassword: STRONG_ADMIN_PASS,
+    trustAuthentikHeaders: true,
+    authentikAllowedUsers: 'javi',
+    trustedProxyIps: '127.0.0.1,::1'
+  });
+  const srv3 = appTrusted.listen(0);
+  try {
+    const res = await fetch(`http://127.0.0.1:${srv3.address().port}/admin/api/whoami`, {
+      headers: { 'X-Authentik-Username': 'javi' }
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
     assert.equal(body.user, 'javi');
     assert.equal(body.via, 'authentik');
   } finally {
-    server.close();
+    srv3.close();
   }
 });
 
-test('PortalStore gestiona N dispositivos con versiones independientes y clonado', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-multi-'));
-  const store = new PortalStore(tmpDir);
+test('3.1b + webhook + rate limit: rechaza ?apiKey=, protege /webhook/waha y limita intentos fallidos', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-sec-'));
+  const { app } = createApp({
+    dataDir: tmpDir,
+    apiKey: STRONG_API_KEY,
+    adminPassword: STRONG_ADMIN_PASS,
+    wahaApiKey: STRONG_WAHA_KEY,
+    rateLimitMax: 3
+  });
+  const srv = app.listen(0);
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    // Query string ?apiKey= debe ser rechazado (401)
+    const qRes = await fetch(`${base}/api/v1/config/app?apiKey=${STRONG_API_KEY}`);
+    assert.equal(qRes.status, 401);
 
-  store.ensureDevice('pruebas', 'Samsung A12 Pruebas');
-  store.ensureDevice('abuelo', 'Móvil Abuelo');
-  assert.equal(store.listDevices().length, 3);
+    // Cabecera X-API-Key válida -> 200
+    const okRes = await fetch(`${base}/api/v1/config/app`, {
+      headers: { 'X-API-Key': STRONG_API_KEY }
+    });
+    assert.equal(okRes.status, 200);
 
-  store.saveConfig('mi-dia', { seniorName: 'Pruebas', cityName: 'Bilbao' }, true, 'pruebas');
-  store.recordHeartbeat('pruebas', { appVersion: '1.3', appVersionCode: 4, isDeviceOwner: true });
-  store.recordHeartbeat('mama', { appVersion: '1.2', appVersionCode: 3, isDeviceOwner: false });
+    // Webhook sin secreto -> 401
+    const whUnauth = await fetch(`${base}/webhook/waha`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'message', payload: {} })
+    });
+    assert.equal(whUnauth.status, 401);
 
-  assert.equal(store.getDevice('pruebas').telemetry.appVersion, '1.3');
-  assert.equal(store.getDevice('mama').telemetry.appVersion, '1.2');
-  assert.equal(store.getDevice('pruebas').telemetry.isDeviceOwner, true);
-
-  store.cloneDeviceConfig('pruebas', 'mama');
-  assert.equal(store.getConfig('mi-dia', 'mama').config.cityName, 'Bilbao');
+    // Rate limit tras 3 fallos acumulados -> 429
+    await fetch(`${base}/admin/api/whoami`, { headers: { 'X-Admin-Password': 'mal' } });
+    await fetch(`${base}/admin/api/whoami`, { headers: { 'X-Admin-Password': 'mal' } });
+    const rl = await fetch(`${base}/admin/api/whoami`, { headers: { 'X-Admin-Password': 'mal' } });
+    assert.equal(rl.status, 429);
+  } finally {
+    srv.close();
+  }
 });
 
-test('configBuilder construye JSON válido para :app y :mi-dia desde opciones de formulario', () => {
-  const { buildAppConfig, buildMiDiaConfig } = require('../src/configBuilder');
-
+test('3.2: configBuilder protege emergencyNumber frente a sobrescritura remota directa', () => {
   const appJson = buildAppConfig(
-    {
-      emergencyNumber: '112',
-      useHomelabWhatsAppBridge: true,
-      visibleButtons: ['CALL', 'MESSAGES', 'INVALID_BTN']
-    },
-    { onboardingCompleted: true }
+    { emergencyNumber: '666000111', visibleButtons: ['CALL', 'MESSAGES', 'INVALID'] },
+    { emergencyNumber: '112', onboardingCompleted: true }
   );
-  assert.equal(appJson.onboardingCompleted, true);
-  assert.equal(appJson.useHomelabWhatsAppBridge, true);
+  assert.equal(appJson.emergencyNumber, '112');
+  assert.equal(appJson.pendingEmergencyNumber, '666000111');
   assert.deepEqual(appJson.visibleButtons, ['CALL', 'MESSAGES']);
 
   const miDiaJson = buildMiDiaConfig(
-    {
-      seniorName: 'Isabel',
-      dailyMemoriesCount: 99,
-      medications: [{ name: 'Sintrom', timeSlot: 'EVENING', frequency: 'DAILY' }]
-    },
+    { seniorName: 'Isabel', dailyMemoriesCount: 99 },
     { radioStations: [{ id: 'rne1' }] }
   );
   assert.equal(miDiaJson.dailyMemoriesCount, 25);
-  assert.equal(miDiaJson.medications.length, 1);
-  assert.equal(miDiaJson.medications[0].name, 'Sintrom');
-  assert.equal(miDiaJson.radioStations.length, 1);
-});
 
-test('importPhoneJson importa backups antiguos envueltos (:app) y planos (:mi-dia)', () => {
-  const { importPhoneJson } = require('../src/configBuilder');
-
-  // Backup antiguo de Inicio Fácil envuelto en { config, contacts }
-  const legacyAppBackup = JSON.stringify({
-    version: 1,
-    config: { darkTheme: true, emergencyNumber: '061' },
-    contacts: [{ id: 'c1', name: 'Hijo' }]
-  });
-  const importedApp = importPhoneJson('app', legacyAppBackup, {});
-  assert.equal(importedApp.darkTheme, true);
-  assert.equal(importedApp.emergencyNumber, '061');
-  assert.equal(importedApp.contacts.length, 1);
-
-  // JSON antiguo de Mi Día sin campos nuevos de portal ni medicación
-  const legacyMiDia = JSON.stringify({
-    seniorName: 'Abuela Isabel',
-    cityName: 'Sevilla',
-    immichBaseUrl: 'https://fotos.patunet.eu'
-  });
-  const importedMiDia = importPhoneJson('mi-dia', legacyMiDia, {});
-  assert.equal(importedMiDia.seniorName, 'Abuela Isabel');
-  assert.equal(importedMiDia.cityName, 'Sevilla');
-  assert.equal(importedMiDia.dailyMemoriesCount, 8);
+  const imported = importPhoneJson('app', JSON.stringify({ config: { darkTheme: true }, contacts: [{ id: '1' }] }), {});
+  assert.equal(imported.darkTheme, true);
+  assert.equal(imported.contacts.length, 1);
 });

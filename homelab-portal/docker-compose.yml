@@ -1,13 +1,14 @@
 services:
   waha:
-    image: devlikeapro/waha:latest
+    image: devlikeapro/waha@sha256:10269d02a020472ca6ed6d58a3a7c3a67cae6a551bb45ebdfe3492077121feaf
     container_name: senior-waha
     restart: unless-stopped
     environment:
       - WHATSAPP_DEFAULT_ENGINE=WEBJS
-      - WAHA_API_KEY=${WAHA_API_KEY:-cambia-esta-clave-waha}
+      - WAHA_API_KEY=${WAHA_API_KEY:?WAHA_API_KEY obligatoria (min 24 chars)}
       - WHATSAPP_HOOK_URL=http://caregiver-portal:8090/webhook/waha
       - WHATSAPP_HOOK_EVENTS=message,session.status
+      - WHATSAPP_HOOK_HEADERS=X-Webhook-Secret:${WAHA_API_KEY:?WAHA_API_KEY obligatoria}
     volumes:
       - ./data/waha:/app/.sessions
     networks:
@@ -18,16 +19,18 @@ services:
     container_name: senior-caregiver-portal
     restart: unless-stopped
     ports:
-      - "${PORTAL_PORT:-8090}:8090"
+      - "${PORTAL_BIND_IP:-127.0.0.1}:${PORTAL_PORT:-8090}:8090"
     environment:
       - PORT=8090
       - DATA_DIR=/data
-      - PORTAL_API_KEY=${PORTAL_API_KEY:-cambia-esta-api-key-movil}
-      - PORTAL_ADMIN_PASSWORD=${PORTAL_ADMIN_PASSWORD:-cambia-esta-password-cuidador}
-      - AUTHENTIK_TRUST_PROXY=${AUTHENTIK_TRUST_PROXY:-true}
+      - PORTAL_API_KEY=${PORTAL_API_KEY:?PORTAL_API_KEY obligatoria (min 24 chars)}
+      - PORTAL_ADMIN_PASSWORD=${PORTAL_ADMIN_PASSWORD:?PORTAL_ADMIN_PASSWORD obligatoria (min 24 chars)}
+      - AUTHENTIK_TRUST_PROXY=${AUTHENTIK_TRUST_PROXY:-false}
       - AUTHENTIK_ALLOWED_USERS=${AUTHENTIK_ALLOWED_USERS:-}
+      - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-127.0.0.1,::1}
       - WAHA_BASE_URL=http://waha:3000
-      - WAHA_API_KEY=${WAHA_API_KEY:-cambia-esta-clave-waha}
+      - WAHA_API_KEY=${WAHA_API_KEY:?WAHA_API_KEY obligatoria (min 24 chars)}
+      - WAHA_WEBHOOK_SECRET=${WAHA_API_KEY:?WAHA_API_KEY obligatoria}
       - WAHA_SESSION=default
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}

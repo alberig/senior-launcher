@@ -4,24 +4,93 @@ const crypto = require('crypto');
 const { PortalStore } = require('./store');
 const { buildAppConfig, buildMiDiaConfig, importPhoneJson } = require('./configBuilder');
 
+const INSECURE_PLACEHOLDERS = ['cambia', 'example', 'default', 'genera-una', 'changeme', 'password'];
+
+function validateSecret(name, value) {
+  const s = String(value || '').trim();
+  if (s.length < 24) {
+    throw new Error(`Secreto inseguro: ${name} debe tener al menos 24 caracteres.`);
+  }
+  const lower = s.toLowerCase();
+  if (INSECURE_PLACEHOLDERS.some((p) => lower.includes(p))) {
+    throw new Error(`Secreto inseguro: ${name} contiene un valor de ejemplo por defecto.`);
+  }
+}
+
+function normalizeRemoteIp(rawIp) {
+  const ip = String(rawIp || '').trim();
+  return ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+}
+
+function isIpTrusted(rawIp, trustedList) {
+  if (!trustedList || trustedList.length === 0) return false;
+  const ip = normalizeRemoteIp(rawIp);
+  return trustedList.some((entry) => {
+    if (entry === ip) return true;
+    if (entry.endsWith('.') && ip.startsWith(entry)) return true; // prefijo simple ej. "172.16."
+    return false;
+  });
+}
+
 function createApp(options = {}) {
   const dataDir = options.dataDir || process.env.DATA_DIR || path.join(__dirname, '..', 'data', 'portal');
   const apiKey = options.apiKey ?? process.env.PORTAL_API_KEY ?? '';
   const adminPassword = options.adminPassword ?? process.env.PORTAL_ADMIN_PASSWORD ?? '';
-  const trustAuthentikHeaders = String(options.trustAuthentikHeaders ?? process.env.AUTHENTIK_TRUST_PROXY ?? 'true').toLowerCase() === 'true';
+  const trustAuthentikHeaders = String(options.trustAuthentikHeaders ?? process.env.AUTHENTIK_TRUST_PROXY ?? 'false').toLowerCase() === 'true';
   const authentikAllowedUsers = String(options.authentikAllowedUsers ?? process.env.AUTHENTIK_ALLOWED_USERS ?? '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
+  const trustedProxyIps = String(options.trustedProxyIps ?? process.env.TRUSTED_PROXY_IPS ?? '127.0.0.1,::1')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const wahaBaseUrl = (options.wahaBaseUrl || process.env.WAHA_BASE_URL || 'http://waha:3000').replace(/\/+$/, '');
   const wahaApiKey = options.wahaApiKey ?? process.env.WAHA_API_KEY ?? '';
+  const wahaWebhookSecret = options.wahaWebhookSecret ?? process.env.WAHA_WEBHOOK_SECRET ?? wahaApiKey;
   const wahaSession = options.wahaSession || process.env.WAHA_SESSION || 'default';
   const telegramBotToken = options.telegramBotToken ?? process.env.TELEGRAM_BOT_TOKEN ?? '';
   const telegramChatId = options.telegramChatId ?? process.env.TELEGRAM_CHAT_ID ?? '';
+  const enforceStrictSecrets = options.enforceStrictSecrets !== false;
+
+  if (enforceStrictSecrets) {
+    validateSecret('PORTAL_API_KEY', apiKey);
+    validateSecret('PORTAL_ADMIN_PASSWORD', adminPassword);
+    if (wahaApiKey) validateSecret('WAHA_API_KEY', wahaApiKey);
+  }
+
+  let wahaOrigin = null;
+  try {
+    wahaOrigin = new URL(wahaBaseUrl).origin;
+  } catch (_) {}
 
   const store = new PortalStore(dataDir);
   const app = express();
   app.use(express.json({ limit: '15mb' }));
+
+  // Rate limiting simple en memoria contra fuerza bruta (máx. 20 fallos / 15 min por IP)
+  const failedAuthByIp = new Map();
+  const RATE_LIMIT_MAX = options.rateLimitMax || 20;
+  const RATE_LIMIT_WINDOW_MS = options.rateLimitWindowMs || 15 * 60 * 1000;
+
+  function isRateLimited(req) {
+    const ip = normalizeRemoteIp(req.socket && req.socket.remoteAddress);
+    const now = Date.now();
+    const entry = failedAuthByIp.get(ip);
+    if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) return false;
+    return entry.count >= RATE_LIMIT_MAX;
+  }
+
+  function recordAuthFailure(req) {
+    const ip = normalizeRemoteIp(req.socket && req.socket.remoteAddress);
+    const now = Date.now();
+    const entry = failedAuthByIp.get(ip);
+    if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
+      failedAuthByIp.set(ip, { count: 1, windowStart: now });
+    } else {
+      entry.count += 1;
+    }
+  }
 
   function timingSafeEqualStr(a, b) {
     if (!a || !b) return false;
@@ -32,24 +101,31 @@ function createApp(options = {}) {
   }
 
   function requireDeviceApiKey(req, res, next) {
-    const provided = req.header('X-API-Key') || req.query.apiKey || '';
+    if (isRateLimited(req)) return res.status(429).json({ error: 'too_many_requests' });
+    // Seguridad 3.1b: SOLO cabecera X-API-Key (prohibido query string ?apiKey=)
+    const provided = req.header('X-API-Key') || '';
     if (!apiKey || !timingSafeEqualStr(provided, apiKey)) {
+      recordAuthFailure(req);
       return res.status(401).json({ error: 'unauthorized' });
     }
     return next();
   }
 
   function resolveAuthentikUser(req) {
+    // Seguridad 3.1a: requiere TRUST activo + lista de usuarios no vacía + IP de proxy confiable
     if (!trustAuthentikHeaders) return null;
+    if (authentikAllowedUsers.length === 0) return null;
+    const remoteIp = req.socket && req.socket.remoteAddress;
+    if (!isIpTrusted(remoteIp, trustedProxyIps)) return null;
+
     const user = (req.header('X-Authentik-Username') || req.header('X-Authentik-Email') || '').trim();
     if (!user) return null;
-    if (authentikAllowedUsers.length > 0 && !authentikAllowedUsers.includes(user.toLowerCase())) {
-      return null;
-    }
+    if (!authentikAllowedUsers.includes(user.toLowerCase())) return null;
     return user;
   }
 
   function requireAdminAuth(req, res, next) {
+    if (isRateLimited(req)) return res.status(429).json({ error: 'too_many_requests' });
     const akUser = resolveAuthentikUser(req);
     if (akUser) {
       req.adminUser = akUser;
@@ -58,6 +134,7 @@ function createApp(options = {}) {
     }
     const provided = req.header('X-Admin-Password') || '';
     if (!adminPassword || !timingSafeEqualStr(provided, adminPassword)) {
+      recordAuthFailure(req);
       return res.status(401).json({ error: 'admin_unauthorized' });
     }
     req.adminUser = 'cuidador';
@@ -74,9 +151,7 @@ function createApp(options = {}) {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body
       });
-    } catch (_) {
-      // Fallo silencioso sin exponer token
-    }
+    } catch (_) {}
   }
 
   // Salud básica
@@ -132,11 +207,14 @@ function createApp(options = {}) {
 
   app.get('/api/v1/whatsapp/chats/:chatId/messages', requireDeviceApiKey, (req, res) => {
     const chatId = decodeURIComponent(req.params.chatId);
+    if (!store.isChatAllowed(chatId, chatId.endsWith('@g.us'))) {
+      return res.status(403).json({ error: 'chat_not_allowed' });
+    }
     const messages = store.getChatMessages(chatId).map((m) => ({
       ...m,
       mediaUrl: m.mediaId ? `/api/v1/whatsapp/media/${encodeURIComponent(m.mediaId)}` : null
     }));
-    res.json({ chatId, messages });
+    return res.json({ chatId, messages });
   });
 
   app.get('/api/v1/whatsapp/media/:mediaId', requireDeviceApiKey, (req, res) => {
@@ -148,6 +226,9 @@ function createApp(options = {}) {
 
   app.post('/api/v1/whatsapp/chats/:chatId/send', requireDeviceApiKey, async (req, res) => {
     const chatId = decodeURIComponent(req.params.chatId);
+    if (!store.isChatAllowed(chatId, chatId.endsWith('@g.us'))) {
+      return res.status(403).json({ error: 'chat_not_allowed' });
+    }
     const text = String((req.body && req.body.text) || '').trim();
     if (!text) return res.status(400).json({ error: 'empty_text' });
 
@@ -178,9 +259,16 @@ function createApp(options = {}) {
   });
 
   // ---------------------------------------------------------------------------
-  // Webhook de WAHA (/webhook/waha)
+  // Webhook de WAHA (/webhook/waha) — autenticado + protección SSRF
   // ---------------------------------------------------------------------------
   app.post('/webhook/waha', async (req, res) => {
+    if (wahaWebhookSecret) {
+      const providedSecret = req.header('X-Webhook-Secret') || req.header('X-Api-Key') || '';
+      if (!timingSafeEqualStr(providedSecret, wahaWebhookSecret)) {
+        return res.status(401).json({ error: 'webhook_unauthorized' });
+      }
+    }
+
     const event = req.body && req.body.event;
     const payload = (req.body && req.body.payload) || {};
 
@@ -214,18 +302,20 @@ function createApp(options = {}) {
         else if (mimeType.startsWith('video/')) type = 'video';
         else if (mimeType.startsWith('audio/')) type = 'audio';
 
+        // Protección SSRF: solo descargar media si la URL pertenece al origen exacto de WAHA_BASE_URL
         try {
-          const mediaResp = await fetch(payload.media.url, {
-            headers: wahaApiKey ? { 'X-Api-Key': wahaApiKey } : {}
-          });
-          if (mediaResp.ok) {
-            const arrBuf = await mediaResp.arrayBuffer();
-            const rawId = `${payload.id || Date.now()}_${type}`;
-            mediaId = store.saveMediaBuffer(rawId, Buffer.from(arrBuf), mimeType);
+          const mediaUrlObj = new URL(payload.media.url);
+          if (wahaOrigin && mediaUrlObj.origin === wahaOrigin) {
+            const mediaResp = await fetch(mediaUrlObj.toString(), {
+              headers: wahaApiKey ? { 'X-Api-Key': wahaApiKey } : {}
+            });
+            if (mediaResp.ok) {
+              const arrBuf = await mediaResp.arrayBuffer();
+              const rawId = `${payload.id || Date.now()}_${type}`;
+              mediaId = store.saveMediaBuffer(rawId, Buffer.from(arrBuf), mimeType);
+            }
           }
-        } catch (_) {
-          // Continuar guardando el mensaje aunque falle la descarga del adjunto
-        }
+        } catch (_) {}
       }
 
       const saved = store.recordWhatsAppMessage({
@@ -362,4 +452,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp };
+module.exports = { createApp, validateSecret };

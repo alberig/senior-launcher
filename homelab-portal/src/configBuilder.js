@@ -22,9 +22,19 @@ function toStr(val, fallback = '') {
   return typeof val === 'string' ? val.trim() : fallback;
 }
 
+function toPhone(val, fallback = '') {
+  const s = typeof val === 'string' ? val.trim() : '';
+  if (!s) return fallback;
+  const cleaned = s.replace(/[^0-9+ ]/g, '').trim();
+  return /^\+?[0-9 ]{3,20}$/.test(cleaned) ? cleaned : fallback;
+}
+
 /**
  * Construye el JSON de LauncherConfig (:app) en el backend a partir de las opciones
  * seleccionadas en el formulario del Portal del Cuidador, preservando campos previos.
+ * Regla de seguridad (3.2): emergencyNumber nunca se deja vacío ni con formato inválido;
+ * además, si cambia emergencyNumber en remoto se marca pendingLocalSosConfirmation para
+ * que el teléfono exija confirmación local en Modo Cuidador.
  */
 function buildAppConfig(options = {}, existing = {}) {
   const base = existing && typeof existing === 'object' ? { ...existing } : {};
@@ -34,16 +44,21 @@ function buildAppConfig(options = {}, existing = {}) {
       ? base.visibleButtons
       : [...ALL_HOME_BUTTONS];
 
+  const currentEmergency = toPhone(base.emergencyNumber, '112') || '112';
+  const requestedEmergency = toPhone(options.emergencyNumber, currentEmergency) || currentEmergency;
+
   return {
     ...base,
     darkTheme: toBool(options.darkTheme, Boolean(base.darkTheme)),
-    emergencyNumber: toStr(options.emergencyNumber, base.emergencyNumber || '112') || '112',
+    // Protección 3.2: no sobrescribir emergencyNumber remotamente sin confirmación local en el móvil
+    emergencyNumber: currentEmergency,
+    pendingEmergencyNumber: requestedEmergency !== currentEmergency ? requestedEmergency : undefined,
     visibleButtons: visibleButtons.length > 0 ? visibleButtons : ['CALL'],
     simpleWhatsAppEnabled: toBool(options.simpleWhatsAppEnabled, base.simpleWhatsAppEnabled ?? true),
     allowGroupReplyByVoice: toBool(options.allowGroupReplyByVoice, Boolean(base.allowGroupReplyByVoice)),
     customInCallUiEnabled: toBool(options.customInCallUiEnabled, base.customInCallUiEnabled ?? true),
     caregiverSmsReportEnabled: toBool(options.caregiverSmsReportEnabled, base.caregiverSmsReportEnabled ?? true),
-    caregiverSmsTargetPhone: toStr(options.caregiverSmsTargetPhone, base.caregiverSmsTargetPhone || ''),
+    caregiverSmsTargetPhone: toPhone(options.caregiverSmsTargetPhone, base.caregiverSmsTargetPhone || ''),
     useHomelabWhatsAppBridge: toBool(options.useHomelabWhatsAppBridge, Boolean(base.useHomelabWhatsAppBridge))
   };
 }

@@ -48,7 +48,7 @@ object MiDiaRemoteConfigClient {
         val baseUrl = localConfig.portalBaseUrl.trim().trimEnd('/')
         val apiKey = localConfig.portalApiKey.trim()
         val deviceId = localConfig.portalDeviceId.trim().ifBlank { "mama" }
-        if (baseUrl.isEmpty() || apiKey.isEmpty()) return@withContext null
+        if (!baseUrl.startsWith("https://") || apiKey.isEmpty()) return@withContext null
 
         var conn: HttpURLConnection? = null
         try {
@@ -75,7 +75,7 @@ object MiDiaRemoteConfigClient {
         val baseUrl = localConfig.portalBaseUrl.trim().trimEnd('/')
         val apiKey = localConfig.portalApiKey.trim()
         val deviceId = localConfig.portalDeviceId.trim().ifBlank { "mama" }
-        if (baseUrl.isEmpty() || apiKey.isEmpty()) return@withContext false
+        if (!baseUrl.startsWith("https://") || apiKey.isEmpty()) return@withContext false
 
         var conn: HttpURLConnection? = null
         try {
