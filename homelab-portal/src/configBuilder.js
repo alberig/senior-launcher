@@ -62,11 +62,11 @@ function buildAppConfig(options = {}, existing = {}) {
     useHomelabWhatsAppBridge: toBool(options.useHomelabWhatsAppBridge, Boolean(base.useHomelabWhatsAppBridge)),
     contacts: Array.isArray(options.contacts)
       ? options.contacts
-          .filter((c) => c && toStr(c.name) && toPhone(c.phoneNumber))
+          .filter((c) => c && (toStr(c.name) || toStr(c.id)))
           .map((c, idx) => ({
             id: toStr(c.id, `contact_${idx + 1}`),
             name: toStr(c.name),
-            phoneNumber: toPhone(c.phoneNumber),
+            phoneNumber: toPhone(c.phoneNumber, ''),
             isFavorite: true,
             isEmergencyContact: Boolean(c.isEmergencyContact)
           }))
