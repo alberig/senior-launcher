@@ -78,15 +78,10 @@ fun SeniorTileButton(
         badgeText != null || fontScale > 1.3f -> 30.dp
         else -> 38.dp
     }
-    val effectiveTextSize = when {
-        fontScale >= 1.6f -> 19.sp
-        fontScale >= 1.3f -> 20.sp
-        else -> 22.sp
-    }
-    val badgeFontSize = when {
-        fontScale >= 1.5f -> 13.sp
-        else -> 15.sp
-    }
+    // Nunca reducir el tamaño base de la fuente al subir fontScale (3.8a):
+    // se mantiene 22.sp / 15.sp constantes para respetar la accesibilidad del sistema
+    val effectiveTextSize = 22.sp
+    val badgeFontSize = 15.sp
 
     Button(
         onClick = {
