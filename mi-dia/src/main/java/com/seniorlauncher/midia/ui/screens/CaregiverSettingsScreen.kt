@@ -1205,17 +1205,15 @@ fun CaregiverSettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = extra.secondaryText
                 )
+                Text(
+                    text = "Portal: https://cuidador.patunet.eu",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 OutlinedTextField(
                     value = draft.portalDeviceId,
                     onValueChange = { draft = draft.copy(portalDeviceId = it) },
                     label = { Text("ID de este teléfono (ej: mama, pruebas)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = draft.portalBaseUrl,
-                    onValueChange = { draft = draft.copy(portalBaseUrl = it) },
-                    label = { Text("URL del Portal (ej: https://cuidador.patunet.eu)") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )

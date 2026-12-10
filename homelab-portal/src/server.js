@@ -354,7 +354,8 @@ function createApp(options = {}) {
       appConfig: device.appConfig,
       miDiaConfig: device.miDiaConfig,
       whatsappSettings: store.getWhatsAppSettings(),
-      chats: store.listAllowedChats()
+      chats: store.listAllowedChats(),
+      deviceApiKey: apiKey
     });
   });
 

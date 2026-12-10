@@ -58,7 +58,13 @@
           </div>
           <div id="deviceBadges" class="row"></div>
         </div>
-        <p id="deviceTelemetry" class="muted" style="margin-top:10px; margin-bottom:0;"></p>
+        <p id="deviceTelemetry" class="muted" style="margin-top:10px; margin-bottom:8px;"></p>
+        <div class="row">
+          <span class="muted"><strong>API Key para los móviles:</strong> <code id="portalApiKeyDisplay">••••••••••••••••</code></span>
+          <button class="secondary" onclick="toggleApiKey()">👁️ Mostrar</button>
+          <button class="secondary" onclick="copyApiKey()">📋 Copiar API Key</button>
+          <span id="copyKeyMsg" class="status-ok"></span>
+        </div>
       </div>
 
       <div class="tabs">
@@ -317,6 +323,24 @@
     let activeDeviceId = 'mama';
     let currentMeds = [];
     let currentBdays = [];
+    let portalDeviceApiKey = '';
+    let apiKeyVisible = false;
+
+    function toggleApiKey() {
+      apiKeyVisible = !apiKeyVisible;
+      document.getElementById('portalApiKeyDisplay').textContent = apiKeyVisible ? portalDeviceApiKey : '••••••••••••••••';
+    }
+
+    async function copyApiKey() {
+      if (!portalDeviceApiKey) return;
+      try {
+        await navigator.clipboard.writeText(portalDeviceApiKey);
+        document.getElementById('copyKeyMsg').textContent = '✅ Copiada';
+        setTimeout(() => { document.getElementById('copyKeyMsg').textContent = ''; }, 2500);
+      } catch (_) {
+        prompt('Copia la API Key:', portalDeviceApiKey);
+      }
+    }
 
     function showTab(name, btn) {
       document.querySelectorAll('section[id^="tab-"]').forEach(el => el.classList.add('hidden'));
@@ -430,6 +454,8 @@
     function removeBday(idx) { currentBdays.splice(idx, 1); renderBdays(); }
 
     function renderOverview(data) {
+      portalDeviceApiKey = data.deviceApiKey || '';
+      document.getElementById('portalApiKeyDisplay').textContent = apiKeyVisible ? portalDeviceApiKey : '••••••••••••••••';
       const dev = data.activeDevice;
       const sel = document.getElementById('deviceSelect');
       const cloneSel = document.getElementById('cloneTargetSelect');

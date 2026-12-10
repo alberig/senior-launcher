@@ -96,7 +96,7 @@ class LauncherDataStore(private val context: Context) {
             caregiverSmsReportEnabled = prefs[Keys.CAREGIVER_SMS_REPORT_ENABLED] ?: true,
             caregiverSmsTargetPhone = prefs[Keys.CAREGIVER_SMS_TARGET_PHONE].orEmpty(),
             lastCaregiverReportEpochDay = prefs[Keys.LAST_CAREGIVER_REPORT_EPOCH_DAY] ?: 0L,
-            portalBaseUrl = prefs[Keys.PORTAL_BASE_URL].orEmpty(),
+            portalBaseUrl = prefs[Keys.PORTAL_BASE_URL]?.takeIf { it.isNotBlank() } ?: "https://cuidador.patunet.eu",
             portalApiKey = prefs[Keys.PORTAL_API_KEY].orEmpty(),
             portalDeviceId = prefs[Keys.PORTAL_DEVICE_ID]?.takeIf { it.isNotBlank() } ?: "mama",
             portalConfigRevision = prefs[Keys.PORTAL_CONFIG_REVISION] ?: 0L,

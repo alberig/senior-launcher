@@ -12,7 +12,7 @@ class MiDiaRemoteConfigClientTest {
     fun parsesAndAppliesRemoteConfigOnlyWhenRevisionIsNewer() {
         val local = MiDiaConfig(
             seniorName = "Isabel",
-            portalBaseUrl = "https://portal.patunet.eu",
+            portalBaseUrl = "https://cuidador.patunet.eu",
             portalApiKey = "secret-key",
             portalConfigRevision = 2L
         )
@@ -25,7 +25,7 @@ class MiDiaRemoteConfigClientTest {
         assertEquals("Mamá Isabel", updated!!.seniorName)
         assertEquals("Valencia", updated.cityName)
         assertEquals(3L, updated.portalConfigRevision)
-        assertEquals("https://portal.patunet.eu", updated.portalBaseUrl)
+        assertEquals("https://cuidador.patunet.eu", updated.portalBaseUrl)
         assertEquals("secret-key", updated.portalApiKey)
     }
 }

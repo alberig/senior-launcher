@@ -137,7 +137,7 @@ data class MiDiaConfig(
     val autoPhotoFrameOnCharge: Boolean = true,
     val photoFrameIntervalSeconds: Int = 15,
     // Portal Remoto del Cuidador (Homelab)
-    val portalBaseUrl: String = "",
+    val portalBaseUrl: String = "https://cuidador.patunet.eu",
     val portalApiKey: String = "",
     val portalDeviceId: String = "mama",
     val portalConfigRevision: Long = 0L

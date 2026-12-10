@@ -29,7 +29,7 @@ data class LauncherConfig(
     val caregiverSmsReportEnabled: Boolean = true,
     val caregiverSmsTargetPhone: String = "",
     val lastCaregiverReportEpochDay: Long = 0L,
-    val portalBaseUrl: String = "",
+    val portalBaseUrl: String = "https://cuidador.patunet.eu",
     val portalApiKey: String = "",
     val portalDeviceId: String = "mama",
     val portalConfigRevision: Long = 0L,
