@@ -34,4 +34,22 @@ class RemotePortalClientTest {
         assertEquals(HomelabMediaType.AUDIO, msgs[1].type)
         assertEquals(HomelabMediaType.VIDEO, msgs[2].type)
     }
+
+    @Test
+    fun buildHeartbeatPayloadIncludesBatteryNetworkAndModel() {
+        val payload = RemotePortalClient.buildHeartbeatPayload(
+            appVersion = "1.3",
+            appVersionCode = 4,
+            batteryPercent = 76,
+            isCharging = true,
+            networkType = "Wi-Fi",
+            deviceModel = "SM-A125F",
+            androidVersion = "Android 12",
+            isDeviceOwner = false
+        )
+        assertEquals(true, payload.contains("\"batteryPercent\":76"))
+        assertEquals(true, payload.contains("\"isCharging\":true"))
+        assertEquals(true, payload.contains("\"networkType\":\"Wi-Fi\""))
+        assertEquals(true, payload.contains("\"deviceModel\":\"SM-A125F\""))
+    }
 }

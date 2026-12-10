@@ -178,3 +178,51 @@ test('3.2: configBuilder protege emergencyNumber frente a sobrescritura remota d
   assert.equal(imported.darkTheme, true);
   assert.equal(imported.contacts.length, 1);
 });
+
+test('API Key generada/rotada por dispositivo y telemetría de batería/red en heartbeat', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-devkey-'));
+  const { app, store } = createApp({
+    dataDir: tmpDir,
+    apiKey: STRONG_API_KEY,
+    adminPassword: STRONG_ADMIN_PASS
+  });
+  const keyPruebas = store.rotateDeviceApiKey('pruebas');
+  assert.equal(keyPruebas.length, 40);
+
+  const srv = app.listen(0);
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    // La clave de 'pruebas' autentica a 'pruebas' y envía batería/red
+    const okRes = await fetch(`${base}/api/v1/device/heartbeat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': keyPruebas,
+        'X-Device-Id': 'pruebas'
+      },
+      body: JSON.stringify({
+        appVersion: '1.3',
+        batteryPercent: 84,
+        isCharging: true,
+        networkType: 'Wi-Fi',
+        deviceModel: 'SM-A125F',
+        androidVersion: 'Android 12',
+        isDeviceOwner: false
+      })
+    });
+    assert.equal(okRes.status, 200);
+    const tel = store.getDevice('pruebas').telemetry;
+    assert.equal(tel.batteryPercent, 84);
+    assert.equal(tel.isCharging, true);
+    assert.equal(tel.networkType, 'Wi-Fi');
+    assert.equal(tel.deviceModel, 'SM-A125F');
+
+    // La clave de 'pruebas' NO sirve para 'mama'
+    const wrongDev = await fetch(`${base}/api/v1/config/app`, {
+      headers: { 'X-API-Key': keyPruebas, 'X-Device-Id': 'mama' }
+    });
+    assert.equal(wrongDev.status, 401);
+  } finally {
+    srv.close();
+  }
+});

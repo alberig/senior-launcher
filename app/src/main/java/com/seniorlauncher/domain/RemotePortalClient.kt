@@ -176,7 +176,72 @@ object RemotePortalClient {
         httpPostJson("$cleanBase/api/v1/whatsapp/chats/$encodedId/send", cleanKey, payload)
     }
 
-    private fun httpGet(urlStr: String, apiKey: String): String? {
+    internal fun buildHeartbeatPayload(
+        appVersion: String,
+        appVersionCode: Int,
+        batteryPercent: Int,
+        isCharging: Boolean,
+        networkType: String,
+        deviceModel: String,
+        androidVersion: String,
+        isDeviceOwner: Boolean
+    ): String {
+        return buildJsonObject {
+            put("appVersion", appVersion)
+            put("appVersionCode", appVersionCode)
+            put("batteryPercent", batteryPercent.coerceIn(0, 100))
+            put("isCharging", isCharging)
+            put("networkType", networkType)
+            put("deviceModel", deviceModel)
+            put("androidVersion", androidVersion)
+            put("isDeviceOwner", isDeviceOwner)
+        }.toString()
+    }
+
+    suspend fun sendDeviceHeartbeat(
+        context: android.content.Context,
+        baseUrl: String,
+        apiKey: String,
+        deviceId: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        val cleanBase = baseUrl.trim().trimEnd('/')
+        val cleanKey = apiKey.trim()
+        val cleanDev = deviceId.trim().ifBlank { "mama" }
+        if (!cleanBase.startsWith("https://") || cleanKey.isEmpty()) return@withContext false
+
+        val bm = context.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        val batteryPct = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.coerceIn(0, 100) ?: 0
+        val charging = bm?.isCharging ?: false
+
+        val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        val netType = when {
+            caps == null -> "Sin red"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Datos móviles"
+            else -> "Conectado"
+        }
+
+        val payload = buildHeartbeatPayload(
+            appVersion = SeniorUpdateManager.getAppVersionName(context),
+            appVersionCode = SeniorUpdateManager.getAppVersionCode(context).toInt(),
+            batteryPercent = batteryPct,
+            isCharging = charging,
+            networkType = netType,
+            deviceModel = android.os.Build.MODEL.orEmpty().ifBlank { "Android" },
+            androidVersion = "Android ${android.os.Build.VERSION.RELEASE.orEmpty()}",
+            isDeviceOwner = DeviceOwnerPolicyManager.isDeviceOwner(context)
+        )
+
+        httpPostJson(
+            urlStr = "$cleanBase/api/v1/device/heartbeat",
+            apiKey = cleanKey,
+            jsonBody = payload,
+            deviceId = cleanDev
+        )
+    }
+
+    private fun httpGet(urlStr: String, apiKey: String, deviceId: String = "mama"): String? {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
@@ -184,6 +249,7 @@ object RemotePortalClient {
                 connectTimeout = 10_000
                 readTimeout = 15_000
                 setRequestProperty("X-API-Key", apiKey)
+                setRequestProperty("X-Device-Id", deviceId)
                 setRequestProperty("Accept", "application/json")
             }
             if (conn.responseCode !in 200..299) null
@@ -196,7 +262,7 @@ object RemotePortalClient {
         }
     }
 
-    private fun httpPostJson(urlStr: String, apiKey: String, jsonBody: String): Boolean {
+    private fun httpPostJson(urlStr: String, apiKey: String, jsonBody: String, deviceId: String = "mama"): Boolean {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
@@ -205,6 +271,7 @@ object RemotePortalClient {
                 connectTimeout = 10_000
                 readTimeout = 15_000
                 setRequestProperty("X-API-Key", apiKey)
+                setRequestProperty("X-Device-Id", deviceId)
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             }
             conn.outputStream.use { os ->

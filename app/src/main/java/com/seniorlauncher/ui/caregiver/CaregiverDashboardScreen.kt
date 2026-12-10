@@ -480,12 +480,22 @@ fun CaregiverDashboardScreen(
                                         useBridge = useWaBridge,
                                         deviceId = portalDeviceIdInput
                                     )
-                                    portalFeedback = "✅ Ajustes del Portal guardados (${portalDeviceIdInput.ifBlank { "mama" }})."
+                                    val ok = com.seniorlauncher.domain.RemotePortalClient.sendDeviceHeartbeat(
+                                        context = context,
+                                        baseUrl = "https://cuidador.patunet.eu",
+                                        apiKey = portalKeyInput,
+                                        deviceId = portalDeviceIdInput
+                                    )
+                                    portalFeedback = if (ok) {
+                                        "✅ Guardado y conectado con el Portal (${portalDeviceIdInput.ifBlank { "mama" }}). Batería y estado enviados."
+                                    } else {
+                                        "⚠️ Guardado, pero no se pudo conectar con el Portal. Revisa la API Key."
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Guardar conexión del Portal")
+                            Text("Guardar y probar conexión con el Portal")
                         }
                         portalFeedback?.let { fb ->
                             Text(text = fb, style = MaterialTheme.typography.bodyMedium)

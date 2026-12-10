@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 class PortalStore {
   constructor(dataDir) {
@@ -10,10 +11,15 @@ class PortalStore {
     this.state = this._load();
   }
 
+  _generateApiKey() {
+    return crypto.randomBytes(20).toString('hex');
+  }
+
   _defaultDevice(id, label = null) {
     return {
       id,
       label: label || (id === 'mama' ? 'Móvil de Mamá' : id),
+      apiKey: this._generateApiKey(),
       updateChannel: id === 'pruebas' ? 'beta' : 'stable',
       targetReleaseTag: '',
       appConfig: { revision: 0, updatedAt: null, config: null },
@@ -24,6 +30,12 @@ class PortalStore {
         miDiaVersion: '',
         miDiaVersionCode: 0,
         isDeviceOwner: false,
+        batteryPercent: null,
+        isCharging: null,
+        networkType: '',
+        deviceModel: '',
+        androidVersion: '',
+        lastHeartbeatAt: null,
         lastSeenApp: null,
         lastSeenMiDia: null
       },
@@ -87,11 +99,26 @@ class PortalStore {
     if (!this.state.devices[id]) {
       this.state.devices[id] = this._defaultDevice(id, label || id);
       this._save();
-    } else if (label && label.trim()) {
-      this.state.devices[id].label = label.trim();
-      this._save();
+    } else {
+      let changed = false;
+      if (!this.state.devices[id].apiKey) {
+        this.state.devices[id].apiKey = this._generateApiKey();
+        changed = true;
+      }
+      if (label && label.trim() && this.state.devices[id].label !== label.trim()) {
+        this.state.devices[id].label = label.trim();
+        changed = true;
+      }
+      if (changed) this._save();
     }
     return this.state.devices[id];
+  }
+
+  rotateDeviceApiKey(rawId) {
+    const dev = this.ensureDevice(rawId);
+    dev.apiKey = this._generateApiKey();
+    this._save();
+    return dev.apiKey;
   }
 
   listDevices() {
@@ -136,6 +163,7 @@ class PortalStore {
   recordHeartbeat(deviceId, payload = {}) {
     const dev = this.ensureDevice(deviceId);
     const nowIso = new Date().toISOString();
+    dev.telemetry.lastHeartbeatAt = nowIso;
     if (payload.appVersion) {
       dev.telemetry.appVersion = String(payload.appVersion);
       dev.telemetry.lastSeenApp = nowIso;
@@ -153,9 +181,26 @@ class PortalStore {
     if (typeof payload.isDeviceOwner === 'boolean') {
       dev.telemetry.isDeviceOwner = payload.isDeviceOwner;
     }
+    if (typeof payload.batteryPercent === 'number' && Number.isFinite(payload.batteryPercent)) {
+      dev.telemetry.batteryPercent = Math.max(0, Math.min(100, Math.round(payload.batteryPercent)));
+    }
+    if (typeof payload.isCharging === 'boolean') {
+      dev.telemetry.isCharging = payload.isCharging;
+    }
+    if (typeof payload.networkType === 'string' && payload.networkType.trim()) {
+      dev.telemetry.networkType = payload.networkType.trim().slice(0, 40);
+    }
+    if (typeof payload.deviceModel === 'string' && payload.deviceModel.trim()) {
+      dev.telemetry.deviceModel = payload.deviceModel.trim().slice(0, 60);
+    }
+    if (typeof payload.androidVersion === 'string' && payload.androidVersion.trim()) {
+      dev.telemetry.androidVersion = payload.androidVersion.trim().slice(0, 30);
+    }
     this._save();
     return {
+      ok: true,
       deviceId: dev.id,
+      serverTime: nowIso,
       updateChannel: dev.updateChannel,
       targetReleaseTag: dev.targetReleaseTag,
       policy: dev.policy

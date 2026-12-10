@@ -104,7 +104,11 @@ function createApp(options = {}) {
     if (isRateLimited(req)) return res.status(429).json({ error: 'too_many_requests' });
     // Seguridad 3.1b: SOLO cabecera X-API-Key (prohibido query string ?apiKey=)
     const provided = req.header('X-API-Key') || '';
-    if (!apiKey || !timingSafeEqualStr(provided, apiKey)) {
+    const deviceId = req.header('X-Device-Id') || req.query.deviceId || 'mama';
+    const dev = store.getDevice(deviceId);
+    const matchesDeviceKey = dev && dev.apiKey && timingSafeEqualStr(provided, dev.apiKey);
+    const matchesGlobalKey = apiKey && timingSafeEqualStr(provided, apiKey);
+    if (!matchesDeviceKey && !matchesGlobalKey) {
       recordAuthFailure(req);
       return res.status(401).json({ error: 'unauthorized' });
     }
@@ -355,8 +359,13 @@ function createApp(options = {}) {
       miDiaConfig: device.miDiaConfig,
       whatsappSettings: store.getWhatsAppSettings(),
       chats: store.listAllowedChats(),
-      deviceApiKey: apiKey
+      deviceApiKey: device.apiKey || apiKey
     });
+  });
+
+  app.post('/admin/api/devices/:deviceId/rotate-key', requireAdminAuth, (req, res) => {
+    const newKey = store.rotateDeviceApiKey(req.params.deviceId);
+    res.json({ deviceId: req.params.deviceId, apiKey: newKey });
   });
 
   app.post('/admin/api/devices', requireAdminAuth, (req, res) => {

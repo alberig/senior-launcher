@@ -59,10 +59,12 @@
           <div id="deviceBadges" class="row"></div>
         </div>
         <p id="deviceTelemetry" class="muted" style="margin-top:10px; margin-bottom:8px;"></p>
-        <div class="row">
-          <span class="muted"><strong>API Key para los móviles:</strong> <code id="portalApiKeyDisplay">••••••••••••••••</code></span>
+        <div class="row" style="margin-bottom:8px;">
+          <span class="muted"><strong>API Key de este teléfono:</strong> <code id="portalApiKeyDisplay">••••••••••••••••</code></span>
           <button class="secondary" onclick="toggleApiKey()">👁️ Mostrar</button>
-          <button class="secondary" onclick="copyApiKey()">📋 Copiar API Key</button>
+          <button class="secondary" onclick="copyApiKey()">📋 Copiar</button>
+          <button class="secondary" onclick="rotateDeviceApiKey()">🔄 Generar nueva clave</button>
+          <button class="secondary" onclick="loadOverview(activeDeviceId)">📡 Comprobar estado</button>
           <span id="copyKeyMsg" class="status-ok"></span>
         </div>
       </div>
@@ -342,6 +344,18 @@
       }
     }
 
+    async function rotateDeviceApiKey() {
+      if (!confirm(`¿Generar una nueva API Key para [${activeDeviceId}]? Deberás pegarla en el móvil.`)) return;
+      const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/rotate-key`, { method: 'POST' });
+      if (res.ok) {
+        const out = await res.json();
+        portalDeviceApiKey = out.apiKey;
+        apiKeyVisible = true;
+        document.getElementById('portalApiKeyDisplay').textContent = portalDeviceApiKey;
+        document.getElementById('copyKeyMsg').textContent = '✅ Nueva clave generada';
+      }
+    }
+
     function showTab(name, btn) {
       document.querySelectorAll('section[id^="tab-"]').forEach(el => el.classList.add('hidden'));
       document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
@@ -476,13 +490,26 @@
       });
 
       const t = dev.telemetry || {};
+      const lastPing = t.lastHeartbeatAt || t.lastSeenApp || t.lastSeenMiDia;
+      let connBadge = '⚪ Sin conexión aún';
+      if (lastPing) {
+        const diffMin = Math.floor((Date.now() - new Date(lastPing).getTime()) / 60000);
+        connBadge = diffMin <= 15 ? `🟢 Conectado (hace ${diffMin} min)` : diffMin <= 120 ? `🟡 Visto hace ${diffMin} min` : `🔴 Sin señal (hace ${Math.floor(diffMin / 60)} h)`;
+      }
+      const batText = typeof t.batteryPercent === 'number'
+        ? `🔋 ${t.batteryPercent}%${t.isCharging ? ' ⚡ Cargando' : ''}`
+        : '🔋 Sin datos';
+      const netText = t.networkType ? `📶 ${t.networkType}` : '📶 Red desconocida';
       document.getElementById('deviceBadges').innerHTML = `
+        <span class="badge">${connBadge}</span>
+        <span class="badge">${batText}</span>
+        <span class="badge">${netText}</span>
         <span class="badge">Canal: ${dev.updateChannel || 'stable'}</span>
         <span class="badge">${t.isDeviceOwner ? '🛡️ Device Owner ACTIVO' : '⚠️ Modo Usuario Normal'}</span>
       `;
       document.getElementById('deviceTelemetry').textContent =
-        `Inicio Fácil: v${t.appVersion || '?'} · Última conexión: ${t.lastSeenApp || 'Nunca'} | ` +
-        `Mi Día: v${t.miDiaVersion || '?'} · Última conexión: ${t.lastSeenMiDia || 'Nunca'}`;
+        `${t.deviceModel || 'Modelo desconocido'} (${t.androidVersion || 'Android ?'}) · ` +
+        `Inicio Fácil: v${t.appVersion || '?'} · Mi Día: v${t.miDiaVersion || '?'} · Último ping: ${lastPing || 'Nunca'}`;
 
       // Poblar formulario Inicio Fácil
       const appCfg = data.appConfig.config || {};
