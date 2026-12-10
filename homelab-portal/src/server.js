@@ -182,11 +182,12 @@ function createApp(options = {}) {
 
   app.post('/api/v1/config/app/report', requireDeviceApiKey, (req, res) => {
     const deviceId = getReqDeviceId(req);
+    const force = req.query.force === 'true' || Boolean(req.body && req.body.force);
     const configObj = req.body && req.body.config ? req.body.config : req.body;
     if (!configObj || typeof configObj !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    const result = store.reportInitialConfigFromDevice('app', configObj, deviceId);
+    const result = store.reportInitialConfigFromDevice('app', configObj, deviceId, force);
     return res.json(result);
   });
 
@@ -197,11 +198,12 @@ function createApp(options = {}) {
 
   app.post('/api/v1/config/mi-dia/report', requireDeviceApiKey, (req, res) => {
     const deviceId = getReqDeviceId(req);
+    const force = req.query.force === 'true' || Boolean(req.body && req.body.force);
     const configObj = req.body && req.body.config ? req.body.config : req.body;
     if (!configObj || typeof configObj !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    const result = store.reportInitialConfigFromDevice('mi-dia', configObj, deviceId);
+    const result = store.reportInitialConfigFromDevice('mi-dia', configObj, deviceId, force);
     return res.json(result);
   });
 
@@ -415,6 +417,13 @@ function createApp(options = {}) {
     } catch (e) {
       return res.status(400).json({ error: 'invalid_import_json', detail: e.message });
     }
+  });
+
+  app.post('/admin/api/config/:target/pull', requireAdminAuth, (req, res) => {
+    const target = req.params.target === 'app' ? 'app' : 'mi-dia';
+    const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
+    const pendingPull = store.requestPullFromDevice(deviceId, target);
+    res.json({ ok: true, deviceId, target, pendingPull });
   });
 
   app.put('/admin/api/whatsapp/settings', requireAdminAuth, (req, res) => {

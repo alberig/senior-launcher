@@ -55,6 +55,7 @@
             <label for="deviceSelect" style="font-weight:700;">Teléfono activo:</label>
             <select id="deviceSelect" style="max-width: 260px;" onchange="switchDevice(this.value)"></select>
             <button class="secondary" onclick="createNewDevice()">+ Añadir teléfono</button>
+            <button class="secondary" onclick="checkDeviceStatus()">🔄 Actualizar</button>
           </div>
           <div id="deviceBadges" class="row"></div>
         </div>
@@ -64,7 +65,7 @@
           <button class="secondary" onclick="toggleApiKey()">👁️ Mostrar</button>
           <button class="secondary" onclick="copyApiKey()">📋 Copiar</button>
           <button class="secondary" onclick="rotateDeviceApiKey()">🔄 Generar nueva clave</button>
-          <button class="secondary" onclick="loadOverview(activeDeviceId)">📡 Comprobar estado</button>
+          <button class="secondary" onclick="checkDeviceStatus()">📡 Comprobar estado</button>
           <span id="copyKeyMsg" class="status-ok"></span>
         </div>
       </div>
@@ -84,6 +85,7 @@
             <input id="appImportFile" type="file" accept=".json,application/json" class="hidden" onchange="importJsonFile('app', this)" />
             <button class="secondary" onclick="document.getElementById('appImportFile').click()">📥 Subir JSON del móvil</button>
             <button class="secondary" onclick="importJsonPrompt('app')">📋 Pegar JSON</button>
+            <button class="secondary" onclick="requestPull('app')">📲 Pull del móvil</button>
           </div>
         </div>
         <p id="appMeta" class="muted"></p>
@@ -138,6 +140,7 @@
             <input id="midiaImportFile" type="file" accept=".json,application/json" class="hidden" onchange="importJsonFile('mi-dia', this)" />
             <button class="secondary" onclick="document.getElementById('midiaImportFile').click()">📥 Subir JSON del móvil</button>
             <button class="secondary" onclick="importJsonPrompt('mi-dia')">📋 Pegar JSON</button>
+            <button class="secondary" onclick="requestPull('mi-dia')">📲 Pull del móvil</button>
           </div>
         </div>
         <p id="midiaMeta" class="muted"></p>
@@ -342,6 +345,15 @@
       } catch (_) {
         prompt('Copia la API Key:', portalDeviceApiKey);
       }
+    }
+
+    async function checkDeviceStatus() {
+      const msgEl = document.getElementById('copyKeyMsg');
+      msgEl.textContent = '⏳ Comprobando...';
+      const ok = await loadOverview(activeDeviceId);
+      const now = new Date().toLocaleTimeString('es-ES');
+      msgEl.textContent = ok ? `✅ Estado actualizado (${now})` : '❌ Error al consultar estado';
+      setTimeout(() => { msgEl.textContent = ''; }, 3500);
     }
 
     async function rotateDeviceApiKey() {
@@ -639,6 +651,18 @@
       } else {
         el.className = 'status-err';
         el.textContent = '❌ Error al guardar configuración.';
+      }
+    }
+
+    async function requestPull(target) {
+      const msgEl = document.getElementById(target === 'app' ? 'appMsg' : 'midiaMsg');
+      const res = await api(`/admin/api/config/${target}/pull?deviceId=${encodeURIComponent(activeDeviceId)}`, { method: 'POST' });
+      if (res.ok) {
+        msgEl.className = 'status-ok';
+        msgEl.textContent = `⏳ Pull solicitado para [${activeDeviceId}]. En la próxima conexión del móvil se actualizará este formulario.`;
+      } else {
+        msgEl.className = 'status-err';
+        msgEl.textContent = '❌ No se pudo solicitar el pull.';
       }
     }
 

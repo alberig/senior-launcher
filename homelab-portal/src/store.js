@@ -44,6 +44,10 @@ class PortalStore {
         silentOtaEnabled: true,
         osUpdateWindowStartHour: 2,
         osUpdateWindowEndHour: 5
+      },
+      pendingPull: {
+        app: false,
+        miDia: false
       }
     };
   }
@@ -152,12 +156,25 @@ class PortalStore {
     return updated;
   }
 
-  reportInitialConfigFromDevice(target, configObj, deviceId = 'mama') {
+  reportInitialConfigFromDevice(target, configObj, deviceId = 'mama', force = false) {
+    const dev = this.ensureDevice(deviceId);
     const slot = this.getConfig(target, deviceId);
-    if (!slot.config) {
-      return this.saveConfig(target, configObj, false, deviceId);
+    const pullFlag = target === 'app' ? 'app' : 'miDia';
+    const hasPendingPull = Boolean(dev.pendingPull && dev.pendingPull[pullFlag]);
+    if (!slot.config || force || hasPendingPull) {
+      if (dev.pendingPull) dev.pendingPull[pullFlag] = false;
+      return this.saveConfig(target, configObj, true, deviceId);
     }
     return slot;
+  }
+
+  requestPullFromDevice(deviceId, target) {
+    const dev = this.ensureDevice(deviceId);
+    if (!dev.pendingPull) dev.pendingPull = { app: false, miDia: false };
+    const key = target === 'app' ? 'app' : 'miDia';
+    dev.pendingPull[key] = true;
+    this._save();
+    return dev.pendingPull;
   }
 
   recordHeartbeat(deviceId, payload = {}) {
@@ -203,7 +220,8 @@ class PortalStore {
       serverTime: nowIso,
       updateChannel: dev.updateChannel,
       targetReleaseTag: dev.targetReleaseTag,
-      policy: dev.policy
+      policy: dev.policy,
+      pendingPull: dev.pendingPull || { app: false, miDia: false }
     };
   }
 
