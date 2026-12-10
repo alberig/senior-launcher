@@ -160,11 +160,11 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
         val activeCfg = effectiveCfg
         _uiState.value = _uiState.value.copy(isLoading = true, newsLoading = true)
         viewModelScope.launch {
-            val memoriesDeferred = async { ImmichRepository.fetchDailyMemories(cfg) }
-            val grandchildDeferred = async { GrandchildCalendarService.loadGrandchildStatus(app, cfg) }
-            val weatherDeferred = async { WeatherService.fetchWeather(cfg.cityName, cfg.latitude, cfg.longitude) }
-            val newsDeferred = async { NewsRssService.fetchHeadlines(cfg.newsRssUrl, cfg.maxHeadlines) }
-            val noteDeferred = async { TelegramNoteService.fetchLatestCaregiverNote(cfg, configStore) }
+            val memoriesDeferred = async { ImmichRepository.fetchDailyMemories(activeCfg) }
+            val grandchildDeferred = async { GrandchildCalendarService.loadGrandchildStatus(app, activeCfg) }
+            val weatherDeferred = async { WeatherService.fetchWeather(activeCfg.cityName, activeCfg.latitude, activeCfg.longitude) }
+            val newsDeferred = async { NewsRssService.fetchHeadlines(activeCfg.newsRssUrl, activeCfg.maxHeadlines) }
+            val noteDeferred = async { TelegramNoteService.fetchLatestCaregiverNote(activeCfg, configStore) }
 
             val memRes = memoriesDeferred.await()
             val grandchild = grandchildDeferred.await()
@@ -251,7 +251,9 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
         if (hasCalendarDayChanged(_currentDate.value, today)) {
             _currentDate.value = today
             viewModelScope.launch {
-                refreshAllRemote(configStore.getConfig())
+                val cfg = configStore.getConfig()
+                refreshLocalSections(cfg)
+                refreshAllRemote(cfg)
             }
         }
     }

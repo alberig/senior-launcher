@@ -72,7 +72,7 @@ object GrandchildCalendarService {
             return@withContext GrandchildStatus(
                 todayType = GrandchildLocationType.NOT_CONFIGURED,
                 todayTitle = "¿Dónde está $childName hoy?",
-                todaySubtitle = "El cuidador puede conectar Bruno-Sync o el calendario desde Ajustes (manteniendo pulsada la fecha de arriba).",
+                todaySubtitle = "Ahora mismo no hay información para hoy.",
                 tomorrowHint = null
             )
         }
@@ -149,7 +149,12 @@ object GrandchildCalendarService {
     ): GrandchildStatus {
         return try {
             val todayJson = httpGetBrunoSync("$baseUrl/api/v1/status/now", apiKey)
-            val tomorrowTs = URLEncoder.encode("${today.plusDays(1)}T22:00:00+01:00", "UTF-8")
+            val tomorrowNightIso = java.time.ZonedDateTime.of(
+                today.plusDays(1),
+                java.time.LocalTime.of(22, 0),
+                java.time.ZoneId.systemDefault()
+            ).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+            val tomorrowTs = URLEncoder.encode(tomorrowNightIso, "UTF-8")
             val tomorrowJson = runCatching {
                 httpGetBrunoSync("$baseUrl/api/v1/status/now?timestamp=$tomorrowTs", apiKey)
             }.getOrNull()
@@ -160,11 +165,11 @@ object GrandchildCalendarService {
                 childName = childName
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Error consultando Bruno-Sync API", e)
+            Log.e(TAG, "Error consultando Bruno-Sync API: ${e.javaClass.simpleName}")
             GrandchildStatus(
                 todayType = GrandchildLocationType.UNKNOWN,
-                todayTitle = "No se pudo consultar Bruno-Sync",
-                todaySubtitle = "Comprueba la conexión o la API Key (${e.message ?: "error de red"}).",
+                todayTitle = "¿Dónde está $childName hoy?",
+                todaySubtitle = "Ahora mismo no se ve dónde está $childName. Prueba un poco más tarde.",
                 tomorrowHint = null
             )
         }
