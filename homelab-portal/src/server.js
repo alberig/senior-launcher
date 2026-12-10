@@ -408,6 +408,12 @@ function createApp(options = {}) {
     res.json({ ok: true, ...restored });
   });
 
+  app.delete('/admin/api/devices/:deviceId/backups/:backupId', requireAdminAuth, (req, res) => {
+    const deleted = store.deleteBackup(req.params.deviceId, req.params.backupId);
+    if (!deleted) return res.status(404).json({ error: 'backup_not_found' });
+    res.json({ ok: true });
+  });
+
   app.put('/admin/api/config/app', requireAdminAuth, (req, res) => {
     const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
     const rawOptions = req.body && req.body.config ? req.body.config : req.body;

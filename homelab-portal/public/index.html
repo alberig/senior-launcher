@@ -524,7 +524,10 @@
               <span class="badge">${b.reason}</span>
               <span class="muted">Inicio Fácil rev.${b.appRevision} · Mi Día rev.${b.miDiaRevision}</span>
             </div>
-            <button class="secondary" onclick="restoreBackup('${b.id}')">↩️ Restaurar</button>
+            <div class="row">
+              <button class="secondary" onclick="restoreBackup('${b.id}')">↩️ Restaurar</button>
+              <button class="danger" onclick="deleteBackup('${b.id}')">🗑️ Borrar</button>
+            </div>
           </div>
         `).join('');
       } catch (_) {
@@ -553,6 +556,18 @@
         await loadBackups();
       } else if (status) {
         status.textContent = '❌ No se pudo restaurar el backup.';
+      }
+    }
+
+    async function deleteBackup(backupId) {
+      if (!confirm('¿Borrar este backup permanentemente?')) return;
+      const status = document.getElementById('backupStatus');
+      const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/backups/${encodeURIComponent(backupId)}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (status) status.textContent = '🗑️ Backup borrado.';
+        await loadBackups();
+      } else if (status) {
+        status.textContent = '❌ No se pudo borrar el backup.';
       }
     }
 

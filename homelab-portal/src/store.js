@@ -244,6 +244,15 @@ class PortalStore {
     };
   }
 
+  deleteBackup(deviceId, backupId) {
+    const safeBackupId = String(backupId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeBackupId) return false;
+    const filePath = path.join(this._backupDir(deviceId), `${safeBackupId}.json`);
+    if (!fs.existsSync(filePath)) return false;
+    fs.unlinkSync(filePath);
+    return true;
+  }
+
   deleteDevice(deviceId) {
     const id = String(deviceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
     if (!id || !this.state.devices[id]) {
