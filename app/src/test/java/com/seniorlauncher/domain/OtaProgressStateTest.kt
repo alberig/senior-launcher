@@ -30,4 +30,31 @@ class OtaProgressStateTest {
         assertFalse(downloading.isError)
         assertFalse(downloading.isSuccess)
     }
+
+    @Test
+    fun updateGuardBlocksActiveCallsAndDaytimeAutomaticInstalls() {
+        // Nunca durante una llamada
+        assertFalse(SeniorUpdateManager.canInstallUpdateNow(isInActiveCall = true, currentHourOfDay = 3, isManualByCaregiver = true))
+        assertFalse(SeniorUpdateManager.canInstallUpdateNow(isInActiveCall = true, currentHourOfDay = 3, isManualByCaregiver = false))
+        // Automática bloqueada de 08:00 a 21:59, permitida de 22:00 a 07:59
+        assertFalse(SeniorUpdateManager.canInstallUpdateNow(isInActiveCall = false, currentHourOfDay = 12, isManualByCaregiver = false))
+        assertTrue(SeniorUpdateManager.canInstallUpdateNow(isInActiveCall = false, currentHourOfDay = 23, isManualByCaregiver = false))
+        assertTrue(SeniorUpdateManager.canInstallUpdateNow(isInActiveCall = false, currentHourOfDay = 3, isManualByCaregiver = false))
+        // Manual del cuidador permitida de día si no hay llamada
+        assertTrue(SeniorUpdateManager.canInstallUpdateNow(isInActiveCall = false, currentHourOfDay = 12, isManualByCaregiver = true))
+    }
+
+    @Test
+    fun verifySha256MatchesFileDigestAndRejectsMismatch() {
+        val tmp = java.io.File.createTempFile("ota_hash_test", ".bin")
+        try {
+            tmp.writeText("senior-launcher-test-payload")
+            val digest = SeniorUpdateManager.computeSha256(tmp)!!
+            assertTrue(SeniorUpdateManager.verifySha256IfProvided(tmp, digest))
+            assertTrue(SeniorUpdateManager.verifySha256IfProvided(tmp, null))
+            assertFalse(SeniorUpdateManager.verifySha256IfProvided(tmp, "0000deadbeef"))
+        } finally {
+            tmp.delete()
+        }
+    }
 }

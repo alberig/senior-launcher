@@ -197,12 +197,62 @@ object SeniorUpdateManager {
     }
 
     /**
-     * Inicia la instalación del APK descargado.
-     * Prioriza ACTION_VIEW + FileProvider en primer plano (fiable en Samsung y Android 12+)
-     * y recurre a PackageInstaller como respaldo.
+     * Comprueba si es seguro iniciar una actualización OTA ahora mismo (3.5b):
+     * - Jamás durante una llamada activa (ni manual ni automática).
+     * - Las instalaciones automáticas solo en ventana nocturna (22:00 a 08:00).
      */
-    fun installApk(context: Context, apkFile: File): Boolean {
+    fun canInstallUpdateNow(
+        isInActiveCall: Boolean,
+        currentHourOfDay: Int,
+        isManualByCaregiver: Boolean
+    ): Boolean {
+        if (isInActiveCall) return false
+        if (isManualByCaregiver) return true
+        val h = currentHourOfDay.coerceIn(0, 23)
+        return h >= 22 || h < 8
+    }
+
+    /**
+     * Calcula el SHA-256 hexadecimal en minúsculas de un archivo descargado (3.5a).
+     */
+    fun computeSha256(file: File): String? {
+        if (!file.exists()) return null
+        return runCatching {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(8192)
+                var read: Int
+                while (input.read(buffer).also { read = it } != -1) {
+                    digest.update(buffer, 0, read)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }.getOrNull()
+    }
+
+    fun verifySha256IfProvided(file: File, expectedSha256: String?): Boolean {
+        val expected = expectedSha256?.trim()?.lowercase().orEmpty()
+        if (expected.isEmpty()) return true
+        val actual = computeSha256(file) ?: return false
+        return actual.equals(expected, ignoreCase = true)
+    }
+
+    /**
+     * Inicia la instalación del APK descargado.
+     * Prioriza instalación silenciosa en modo Device Owner, luego ACTION_VIEW + FileProvider.
+     * Nunca instala si hay una llamada en curso.
+     */
+    fun installApk(
+        context: Context,
+        apkFile: File,
+        expectedSha256: String? = null,
+        isManualByCaregiver: Boolean = true
+    ): Boolean {
         if (!apkFile.exists() || apkFile.length() <= 0L) return false
+        val inCall = SeniorInCallService.activeCallState.value != null
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (!canInstallUpdateNow(inCall, hour, isManualByCaregiver)) return false
+        if (!verifySha256IfProvided(apkFile, expectedSha256)) return false
         // Si Inicio Fácil es Device Owner, instalación 100% silenciosa sin ningún prompt a la usuaria
         if (DeviceOwnerPolicyManager.installApkSilentlyIfDeviceOwner(context, apkFile)) {
             return true

@@ -577,7 +577,7 @@ fun CaregiverDashboardScreen(
                             contentColor = Color.White,
                             onClick = {
                                 if (otaState.isBusy) return@SeniorWideButton
-                                if (!SeniorUpdateManager.canInstallPackages(context)) {
+                                if (!isDeviceOwner && !SeniorUpdateManager.canInstallPackages(context)) {
                                     otaState = otaState.copy(
                                         stepLabel = "❌ Activa primero el permiso de instalar aplicaciones desconocidas.",
                                         isBusy = false,
