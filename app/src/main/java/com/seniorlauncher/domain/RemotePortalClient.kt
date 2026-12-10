@@ -189,11 +189,19 @@ object RemotePortalClient {
         deviceModel: String,
         androidVersion: String,
         isDeviceOwner: Boolean,
-        permissions: Map<String, Boolean> = emptyMap()
+        permissions: Map<String, Boolean> = emptyMap(),
+        miDiaVersion: String = "",
+        miDiaVersionCode: Int = 0
     ): String {
         return buildJsonObject {
             put("appVersion", appVersion)
             put("appVersionCode", appVersionCode)
+            if (miDiaVersion.isNotBlank()) {
+                put("miDiaVersion", miDiaVersion)
+            }
+            if (miDiaVersionCode > 0) {
+                put("miDiaVersionCode", miDiaVersionCode)
+            }
             put("batteryPercent", batteryPercent.coerceIn(0, 100))
             put("isCharging", isCharging)
             put("networkType", networkType)
@@ -287,6 +295,20 @@ object RemotePortalClient {
             else -> "Conectado"
         }
 
+        val miDiaInfo = runCatching {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo("com.seniorlauncher.midia", 0)
+        }.getOrNull()
+        val miDiaVer = miDiaInfo?.versionName.orEmpty()
+        val miDiaCode = miDiaInfo?.let {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                it.longVersionCode.toInt()
+            } else {
+                @Suppress("DEPRECATION")
+                it.versionCode
+            }
+        } ?: 0
+
         val payload = buildHeartbeatPayload(
             appVersion = SeniorUpdateManager.getAppVersionName(context),
             appVersionCode = SeniorUpdateManager.getAppVersionCode(context).toInt(),
@@ -296,7 +318,9 @@ object RemotePortalClient {
             deviceModel = android.os.Build.MODEL.orEmpty().ifBlank { "Android" },
             androidVersion = "Android ${android.os.Build.VERSION.RELEASE.orEmpty()}",
             isDeviceOwner = DeviceOwnerPolicyManager.isDeviceOwner(context),
-            permissions = collectPermissions(context)
+            permissions = collectPermissions(context),
+            miDiaVersion = miDiaVer,
+            miDiaVersionCode = miDiaCode
         )
 
         httpPostJson(
