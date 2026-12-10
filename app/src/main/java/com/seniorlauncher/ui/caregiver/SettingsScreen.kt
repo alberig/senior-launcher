@@ -388,10 +388,23 @@ fun SettingsScreen(
                         }
 
                         Text(
-                            text = "Si está desactivada, las llamadas sonarán y se contestarán con la pantalla predeterminada del móvil.",
+                            text = "Para usar la pantalla predeterminada del móvil (Samsung), cambia también la app de Teléfono predeterminada abajo.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                val intent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).apply {
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                runCatching { ctx.startActivity(intent) }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Cambiar app de teléfono predeterminada")
+                        }
                     }
                 }
             }

@@ -91,11 +91,14 @@ class SeniorInCallService : InCallService() {
         }
         handleRingingState(call, state)
 
-        // Abrir nuestra pantalla accesible de llamada si está habilitada por el cuidador
+        // Abrir nuestra pantalla accesible de llamada si está habilitada O si seguimos siendo el marcador predeterminado
+        // (nunca dejar una llamada entrante sin pantalla para contestar)
         serviceScope.launch {
             val app = application as? SeniorLauncherApp
             val customUiEnabled = app?.dataStore?.configFlow?.first()?.customInCallUiEnabled ?: true
-            if (customUiEnabled) {
+            val telecom = getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager
+            val isDefaultDialer = telecom?.defaultDialerPackage == packageName
+            if (customUiEnabled || isDefaultDialer) {
                 val intent = Intent(this@SeniorInCallService, InCallActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
@@ -126,27 +129,38 @@ class SeniorInCallService : InCallService() {
         }
     }
 
+    private var ringingJob: kotlinx.coroutines.Job? = null
+
     private fun handleRingingState(call: Call, state: Int) {
+        ringingJob?.cancel()
         if (state == Call.STATE_RINGING) {
             val rawNumber = call.details?.handle?.schemeSpecificPart.orEmpty()
-            serviceScope.launch {
-                SeniorAnalyticsManager.logEvent(
-                    this@SeniorInCallService,
-                    "CALL_INCOMING",
-                    rawNumber.ifEmpty { "Llamada entrante" },
-                    mapOf("number" to rawNumber)
-                )
+            ringingJob = serviceScope.launch {
                 val app = application as? SeniorLauncherApp
                 val favorites = app?.contactRepository?.contactsFlow?.first() ?: emptyList()
-                CallRingerManager.startRinging(
-                    context = this@SeniorInCallService,
-                    phoneNumber = rawNumber,
-                    favoriteContacts = favorites
-                )
+                @Suppress("DEPRECATION")
+                val latestState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    call.details.state
+                } else {
+                    call.state
+                }
+                if (latestState == Call.STATE_RINGING && currentCall === call) {
+                    CallRingerManager.startRinging(
+                        context = this@SeniorInCallService,
+                        phoneNumber = rawNumber,
+                        favoriteContacts = favorites
+                    )
+                }
             }
         } else {
             CallRingerManager.stopRinging(this)
         }
+    }
+
+    override fun onDestroy() {
+        ringingJob?.cancel()
+        CallRingerManager.stopRinging(this)
+        super.onDestroy()
     }
 
     override fun onCallAudioStateChanged(audioState: CallAudioState?) {
