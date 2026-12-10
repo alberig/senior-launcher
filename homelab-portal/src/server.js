@@ -352,7 +352,8 @@ function createApp(options = {}) {
   });
 
   app.get('/admin/api/overview', requireAdminAuth, (req, res) => {
-    const deviceId = req.query.deviceId || 'mama';
+    const list = store.listDevices();
+    const deviceId = req.query.deviceId || (list[0] && list[0].id) || 'mama';
     const device = store.getDevice(deviceId);
     res.json({
       devices: store.listDevices(),
