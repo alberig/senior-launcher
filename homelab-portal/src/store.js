@@ -35,6 +35,7 @@ class PortalStore {
         networkType: '',
         deviceModel: '',
         androidVersion: '',
+        permissions: null,
         lastHeartbeatAt: null,
         lastSeenApp: null,
         lastSeenMiDia: null
@@ -212,6 +213,9 @@ class PortalStore {
     }
     if (typeof payload.androidVersion === 'string' && payload.androidVersion.trim()) {
       dev.telemetry.androidVersion = payload.androidVersion.trim().slice(0, 30);
+    }
+    if (payload.permissions && typeof payload.permissions === 'object') {
+      dev.telemetry.permissions = payload.permissions;
     }
     this._save();
     return {

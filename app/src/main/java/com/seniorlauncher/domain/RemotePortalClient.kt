@@ -119,12 +119,14 @@ object RemotePortalClient {
     suspend fun fetchRemoteAppConfigIfNewer(
         baseUrl: String,
         apiKey: String,
-        localRevision: Long
+        localRevision: Long,
+        deviceId: String = "mama"
     ): RemoteAppConfigEnvelope? = withContext(Dispatchers.IO) {
         val cleanBase = baseUrl.trim().trimEnd('/')
         val cleanKey = apiKey.trim()
+        val cleanDev = deviceId.trim().ifBlank { "mama" }
         if (!cleanBase.startsWith("https://") || cleanKey.isEmpty()) return@withContext null
-        val body = httpGet("$cleanBase/api/v1/config/app", cleanKey) ?: return@withContext null
+        val body = httpGet("$cleanBase/api/v1/config/app", cleanKey, cleanDev) ?: return@withContext null
         parseConfigEnvelopeIfNewer(body, localRevision)
     }
 
@@ -186,7 +188,8 @@ object RemotePortalClient {
         networkType: String,
         deviceModel: String,
         androidVersion: String,
-        isDeviceOwner: Boolean
+        isDeviceOwner: Boolean,
+        permissions: Map<String, Boolean> = emptyMap()
     ): String {
         return buildJsonObject {
             put("appVersion", appVersion)
@@ -197,7 +200,67 @@ object RemotePortalClient {
             put("deviceModel", deviceModel)
             put("androidVersion", androidVersion)
             put("isDeviceOwner", isDeviceOwner)
+            if (permissions.isNotEmpty()) {
+                put("permissions", buildJsonObject {
+                    permissions.forEach { (k, v) -> put(k, v) }
+                })
+            }
         }.toString()
+    }
+
+    private fun collectPermissions(context: android.content.Context): Map<String, Boolean> {
+        fun hasPerm(perm: String): Boolean =
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                perm
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        val notifListener = runCatching {
+            androidx.core.app.NotificationManagerCompat
+                .getEnabledListenerPackages(context)
+                .contains(context.packageName)
+        }.getOrDefault(false)
+
+        val defaultDialer = runCatching {
+            val tm = context.getSystemService(android.content.Context.TELECOM_SERVICE) as? android.telecom.TelecomManager
+            tm?.defaultDialerPackage == context.packageName
+        }.getOrDefault(false)
+
+        val defaultLauncher = runCatching {
+            val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
+                addCategory(android.content.Intent.CATEGORY_HOME)
+            }
+            val res = context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            res?.activityInfo?.packageName == context.packageName
+        }.getOrDefault(false)
+
+        val canInstallPackages = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                context.packageManager.canRequestPackageInstalls()
+            } else {
+                true
+            }
+        }.getOrDefault(false)
+
+        val ignoringBattery = runCatching {
+            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            pm?.isIgnoringBatteryOptimizations(context.packageName) ?: false
+        }.getOrDefault(false)
+
+        return mapOf(
+            "CALL_PHONE" to hasPerm(android.Manifest.permission.CALL_PHONE),
+            "SEND_SMS" to hasPerm(android.Manifest.permission.SEND_SMS),
+            "ACCESS_FINE_LOCATION" to hasPerm(android.Manifest.permission.ACCESS_FINE_LOCATION),
+            "READ_CONTACTS" to hasPerm(android.Manifest.permission.READ_CONTACTS),
+            "READ_CALENDAR" to hasPerm(android.Manifest.permission.READ_CALENDAR),
+            "READ_CALL_LOG" to hasPerm(android.Manifest.permission.READ_CALL_LOG),
+            "RECORD_AUDIO" to hasPerm(android.Manifest.permission.RECORD_AUDIO),
+            "NOTIFICATION_LISTENER" to notifListener,
+            "DEFAULT_DIALER" to defaultDialer,
+            "DEFAULT_LAUNCHER" to defaultLauncher,
+            "REQUEST_INSTALL_PACKAGES" to canInstallPackages,
+            "IGNORE_BATTERY_OPTIMIZATIONS" to ignoringBattery
+        )
     }
 
     suspend fun sendDeviceHeartbeat(
@@ -232,7 +295,8 @@ object RemotePortalClient {
             networkType = netType,
             deviceModel = android.os.Build.MODEL.orEmpty().ifBlank { "Android" },
             androidVersion = "Android ${android.os.Build.VERSION.RELEASE.orEmpty()}",
-            isDeviceOwner = DeviceOwnerPolicyManager.isDeviceOwner(context)
+            isDeviceOwner = DeviceOwnerPolicyManager.isDeviceOwner(context),
+            permissions = collectPermissions(context)
         )
 
         httpPostJson(

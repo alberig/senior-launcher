@@ -1,6 +1,7 @@
 package com.seniorlauncher
 
 import android.os.Bundle
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -94,6 +95,38 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             val onboardingStep = config.onboardingStep
+
+            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            val syncScope = androidx.compose.runtime.rememberCoroutineScope()
+            DisposableEffect(lifecycleOwner, config.portalBaseUrl, config.portalApiKey, config.portalDeviceId) {
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
+                        config.portalBaseUrl.startsWith("https://") &&
+                        config.portalApiKey.isNotBlank()
+                    ) {
+                        syncScope.launch {
+                            val ds = com.seniorlauncher.data.local.LauncherDataStore(applicationContext)
+                            val env = com.seniorlauncher.domain.RemotePortalClient.fetchRemoteAppConfigIfNewer(
+                                baseUrl = config.portalBaseUrl,
+                                apiKey = config.portalApiKey,
+                                localRevision = config.portalConfigRevision,
+                                deviceId = config.portalDeviceId
+                            )
+                            if (env != null) {
+                                ds.applyRemoteConfig(env.configJson, env.revision)
+                            }
+                            com.seniorlauncher.domain.RemotePortalClient.sendDeviceHeartbeat(
+                                context = applicationContext,
+                                baseUrl = config.portalBaseUrl,
+                                apiKey = config.portalApiKey,
+                                deviceId = config.portalDeviceId
+                            )
+                        }
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
 
             SeniorLauncherTheme(darkTheme = config.darkTheme) {
                 if (!config.onboardingCompleted &&

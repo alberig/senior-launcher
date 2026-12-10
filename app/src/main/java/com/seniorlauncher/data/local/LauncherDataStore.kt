@@ -124,6 +124,64 @@ class LauncherDataStore(private val context: Context) {
         }
     }
 
+    /**
+     * Aplica la configuración remota recibida del Portal del Cuidador.
+     * Nunca sobrescribe `emergencyNumber` sin confirmación local en el Modo Cuidador.
+     */
+    suspend fun applyRemoteConfig(configJson: String, revision: Long): Boolean {
+        val obj = runCatching {
+            json.decodeFromString<kotlinx.serialization.json.JsonObject>(configJson)
+        }.getOrNull() ?: return false
+
+        context.launcherDataStore.edit { prefs ->
+            obj["darkTheme"]?.let { elem ->
+                (elem as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let {
+                    prefs[Keys.DARK_THEME] = it
+                }
+            }
+            obj["simpleWhatsAppEnabled"]?.let { elem ->
+                (elem as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let {
+                    prefs[Keys.SIMPLE_WHATSAPP_ENABLED] = it
+                }
+            }
+            obj["allowGroupReplyByVoice"]?.let { elem ->
+                (elem as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let {
+                    prefs[Keys.ALLOW_GROUP_REPLY_VOICE] = it
+                }
+            }
+            obj["customInCallUiEnabled"]?.let { elem ->
+                (elem as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let {
+                    prefs[Keys.CUSTOM_IN_CALL_UI_ENABLED] = it
+                }
+            }
+            obj["caregiverSmsReportEnabled"]?.let { elem ->
+                (elem as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let {
+                    prefs[Keys.CAREGIVER_SMS_REPORT_ENABLED] = it
+                }
+            }
+            obj["caregiverSmsTargetPhone"]?.let { elem ->
+                (elem as? kotlinx.serialization.json.JsonPrimitive)?.content?.let {
+                    prefs[Keys.CAREGIVER_SMS_TARGET_PHONE] = it.trim()
+                }
+            }
+            obj["useHomelabWhatsAppBridge"]?.let { elem ->
+                (elem as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let {
+                    prefs[Keys.USE_HOMELAB_WHATSAPP_BRIDGE] = it
+                }
+            }
+            (obj["visibleButtons"] as? kotlinx.serialization.json.JsonArray)?.let { arr ->
+                val set = arr.mapNotNull {
+                    (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.takeIf { s -> s.isNotEmpty() }
+                }.toSet()
+                if (set.isNotEmpty()) {
+                    prefs[Keys.VISIBLE_HOME_BUTTONS] = set
+                }
+            }
+            prefs[Keys.PORTAL_CONFIG_REVISION] = revision
+        }
+        return true
+    }
+
     /** Flujo reactivo con la lista de contactos favoritos. */
     val contactsFlow: Flow<List<SeniorContact>> = context.launcherDataStore.data.map { prefs ->
         val rawJson = prefs[Keys.CONTACTS_JSON] ?: return@map emptyList()

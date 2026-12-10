@@ -5,67 +5,196 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Portal del Cuidador — Inicio Fácil & Mi Día</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --card2: #0b1220; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --err: #ef4444; }
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #273449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --err: #ef4444;
+      --err-soft: rgba(239, 68, 68, 0.14);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    header { padding: 16px 24px; background: #020617; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-    main { max-width: 1080px; margin: 24px auto; padding: 0 16px 48px; }
-    .card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
-    .subcard { background: var(--card2); border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 42%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(10px);
+      background: rgba(11, 17, 32, 0.85);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    main { max-width: 1140px; margin: 28px auto; padding: 0 18px 64px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+    }
+    .subcard {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .subcard h4 { margin: 0 0 12px 0; font-size: 15px; color: #e2e8f0; }
+    .fleet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
+    .device-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    .device-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; }
+    .perm-pill {
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid var(--border);
+    }
+    .perm-ok { background: var(--ok-soft); color: #86efac; border-color: rgba(34,197,94,0.35); }
+    .perm-bad { background: var(--err-soft); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
-    .tab { padding: 10px 18px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: var(--text); cursor: pointer; font-weight: 600; }
-    .tab.active { background: var(--accent); color: #020617; border-color: var(--accent); }
-    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
-    label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
-    input, select, textarea { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-size: 14px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .tab.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
+    label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    label.check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #0b1120;
+      color: var(--text);
+      font-size: 14px;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
     input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
-    button.primary { background: var(--accent); color: #020617; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; }
-    button.secondary { background: #334155; color: var(--text); border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    button.danger { background: #7f1d1d; color: #fecaca; border: none; padding: 6px 10px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button { font-family: inherit; }
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button.secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13.5px;
+    }
+    button.danger { background: var(--err-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); padding: 6px 10px; border-radius: 8px; font-weight: 600; cursor: pointer; }
     .muted { color: var(--muted); font-size: 13px; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0f172a; border: 1px solid #475569; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); }
+    .badge-ok { background: var(--ok-soft); color: #86efac; border-color: rgba(34,197,94,0.35); }
+    .badge-warn { background: var(--warn-soft); color: #fcd34d; border-color: rgba(245,158,11,0.35); }
+    .badge-err { background: var(--err-soft); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
     .status-ok { color: var(--ok); font-weight: 600; }
     .status-err { color: var(--err); font-weight: 600; }
     .hidden { display: none; }
-    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #334155; margin-bottom: 8px; }
-    img.qr { max-width: 260px; border-radius: 10px; background: #fff; padding: 8px; margin-top: 12px; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0b1120; border: 1px solid var(--border); margin-bottom: 8px; }
+    img.qr { max-width: 240px; border-radius: 12px; background: #fff; padding: 10px; margin-top: 12px; }
   </style>
 </head>
 <body>
   <header>
-    <strong>🏡 Portal Remoto del Cuidador</strong>
+    <div class="brand">🏡 Portal del Cuidador <span class="badge">Inicio Fácil · Mi Día</span></div>
     <span id="connBadge" class="muted">Comprobando Authentik...</span>
   </header>
+
   <main>
-    <div id="loginCard" class="card">
-      <h2>Acceso del Cuidador</h2>
-      <p class="muted">Si entras a través de Authentik accederás automáticamente. En red local puedes usar la contraseña de respaldo.</p>
+    <!-- LOGIN FALLBACK -->
+    <div id="loginCard" class="card" style="max-width:440px; margin:48px auto;">
+      <h2 style="margin-top:0;">Acceso del Cuidador</h2>
+      <p class="muted">Si entras por Authentik accederás automáticamente. En red local puedes usar la contraseña de respaldo.</p>
       <input id="adminPass" type="password" placeholder="Contraseña de respaldo" />
-      <button class="primary" style="margin-top:10px;" onclick="login()">Entrar al Portal</button>
+      <button class="primary" style="margin-top:12px; width:100%;" onclick="login()">Entrar al Portal</button>
       <p id="loginErr" class="status-err"></p>
     </div>
 
-    <div id="portalApp" class="hidden">
-      <!-- Barra Multi-Dispositivo -->
-      <div class="card">
-        <div class="row" style="justify-content: space-between;">
-          <div class="row" style="flex: 1; min-width: 260px;">
-            <label for="deviceSelect" style="font-weight:700;">Teléfono activo:</label>
-            <select id="deviceSelect" style="max-width: 260px;" onchange="switchDevice(this.value)"></select>
-            <button class="secondary" onclick="createNewDevice()">+ Añadir teléfono</button>
-            <button class="secondary" onclick="checkDeviceStatus()">🔄 Actualizar</button>
-          </div>
-          <div id="deviceBadges" class="row"></div>
+    <!-- PANTALLA 1: LISTA DE TELÉFONOS (FLOTA) -->
+    <section id="fleetView" class="hidden">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <h2 style="margin:0;">Teléfonos gestionados</h2>
+          <p class="muted" style="margin:4px 0 0;">Elige un teléfono para ver sus permisos, estado y editar su configuración.</p>
         </div>
-        <p id="deviceTelemetry" class="muted" style="margin-top:10px; margin-bottom:8px;"></p>
-        <div class="row" style="margin-bottom:8px;">
-          <span class="muted"><strong>API Key de este teléfono:</strong> <code id="portalApiKeyDisplay">••••••••••••••••</code></span>
+        <div class="row">
+          <button class="secondary" onclick="loadFleet()">🔄 Actualizar lista</button>
+          <button class="primary" onclick="createNewDevice()">+ Añadir teléfono</button>
+        </div>
+      </div>
+      <div id="fleetGrid" class="fleet-grid"></div>
+    </section>
+
+    <!-- PANTALLA 2: DETALLE Y CONFIGURACIÓN DEL TELÉFONO -->
+    <section id="deviceView" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+          <div class="row">
+            <button class="secondary" onclick="backToFleet()">← Volver a teléfonos</button>
+            <h2 id="devTitle" style="margin:0;">Teléfono</h2>
+          </div>
+          <button class="secondary" onclick="checkDeviceStatus()">🔄 Actualizar</button>
+        </div>
+        <div id="deviceBadges" class="row" style="margin-bottom:10px;"></div>
+        <p id="deviceTelemetry" class="muted" style="margin:0 0 12px 0;"></p>
+        <div class="row">
+          <span class="muted"><strong>API Key:</strong> <code id="portalApiKeyDisplay">••••••••••••••••</code></span>
           <button class="secondary" onclick="toggleApiKey()">👁️ Mostrar</button>
           <button class="secondary" onclick="copyApiKey()">📋 Copiar</button>
           <button class="secondary" onclick="rotateDeviceApiKey()">🔄 Generar nueva clave</button>
-          <button class="secondary" onclick="checkDeviceStatus()">📡 Comprobar estado</button>
           <span id="copyKeyMsg" class="status-ok"></span>
         </div>
       </div>
@@ -73,17 +202,18 @@
       <div class="tabs">
         <button class="tab active" onclick="showTab('app', this)">📱 Inicio Fácil (:app)</button>
         <button class="tab" onclick="showTab('midia', this)">☀️ Mi Día (:mi-dia)</button>
+        <button class="tab" onclick="showTab('perms', this)">🔐 Permisos del móvil</button>
         <button class="tab" onclick="showTab('mdm', this)">🛡️ Control Remoto (MDM)</button>
         <button class="tab" onclick="showTab('wa', this)">💬 Puente WhatsApp</button>
       </div>
 
-      <!-- TAB 1: INICIO FÁCIL (FORMULARIO VISUAL) -->
+      <!-- TAB: INICIO FÁCIL -->
       <section id="tab-app" class="card">
-        <div class="row" style="justify-content:space-between;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
           <h3 style="margin:0;">Configuración de Inicio Fácil</h3>
           <div class="row">
             <input id="appImportFile" type="file" accept=".json,application/json" class="hidden" onchange="importJsonFile('app', this)" />
-            <button class="secondary" onclick="document.getElementById('appImportFile').click()">📥 Subir JSON del móvil</button>
+            <button class="secondary" onclick="document.getElementById('appImportFile').click()">📥 Subir JSON</button>
             <button class="secondary" onclick="importJsonPrompt('app')">📋 Pegar JSON</button>
             <button class="secondary" onclick="requestPull('app')">📲 Pull del móvil</button>
           </div>
@@ -91,16 +221,16 @@
         <p id="appMeta" class="muted"></p>
 
         <div class="subcard">
-          <h4>Emergencias e Informes</h4>
+          <h4>Emergencias (SOS) e Informes SMS</h4>
           <div class="grid2">
-            <label class="field">Número de emergencia (SOS)
+            <label class="field">Número de emergencia (requiere confirmación en el móvil)
               <input id="app_emergencyNumber" placeholder="112" />
             </label>
             <label class="field">Teléfono del cuidador para informes SMS
               <input id="app_caregiverSmsTargetPhone" placeholder="+34600000000" />
             </label>
           </div>
-          <div style="margin-top:12px; display:grid; gap:8px;">
+          <div style="margin-top:12px;">
             <label class="check"><input id="app_caregiverSmsReportEnabled" type="checkbox" /> Enviar informe semanal por SMS al cuidador</label>
           </div>
         </div>
@@ -111,13 +241,13 @@
             <label class="check"><input id="app_darkTheme" type="checkbox" /> Modo oscuro</label>
             <label class="check"><input id="app_customInCallUiEnabled" type="checkbox" /> Pantalla de llamada con botones gigantes (sin deslizar)</label>
             <label class="check"><input id="app_simpleWhatsAppEnabled" type="checkbox" /> Modo WhatsApp ultra-sencillo</label>
-            <label class="check"><input id="app_useHomelabWhatsAppBridge" type="checkbox" /> Usar Puente WhatsApp del Homelab (sin abrir WhatsApp oficial)</label>
+            <label class="check"><input id="app_useHomelabWhatsAppBridge" type="checkbox" /> Usar Puente WhatsApp del Homelab (WhatsApp oficial sigue recibiendo videollamadas)</label>
             <label class="check"><input id="app_allowGroupReplyByVoice" type="checkbox" /> Permitir responder en grupos por voz</label>
           </div>
         </div>
 
         <div class="subcard">
-          <h4>Botones visibles en la pantalla principal</h4>
+          <h4>Botones visibles en portada</h4>
           <div class="grid2">
             <label class="check"><input id="btn_CALL" type="checkbox" /> 📞 Llamar</label>
             <label class="check"><input id="btn_MESSAGES" type="checkbox" /> 💬 WhatsApp / Mensajes</label>
@@ -128,17 +258,17 @@
           </div>
         </div>
 
-        <button class="primary" onclick="saveAppForm()">Guardar y publicar a Inicio Fácil</button>
+        <button class="primary" onclick="saveAppForm()">Guardar y enviar a Inicio Fácil</button>
         <p id="appMsg"></p>
       </section>
 
-      <!-- TAB 2: MI DÍA (FORMULARIO VISUAL) -->
+      <!-- TAB: MI DÍA -->
       <section id="tab-midia" class="card hidden">
-        <div class="row" style="justify-content:space-between;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
           <h3 style="margin:0;">Configuración de Mi Día</h3>
           <div class="row">
             <input id="midiaImportFile" type="file" accept=".json,application/json" class="hidden" onchange="importJsonFile('mi-dia', this)" />
-            <button class="secondary" onclick="document.getElementById('midiaImportFile').click()">📥 Subir JSON del móvil</button>
+            <button class="secondary" onclick="document.getElementById('midiaImportFile').click()">📥 Subir JSON</button>
             <button class="secondary" onclick="importJsonPrompt('mi-dia')">📋 Pegar JSON</button>
             <button class="secondary" onclick="requestPull('mi-dia')">📲 Pull del móvil</button>
           </div>
@@ -146,23 +276,13 @@
         <p id="midiaMeta" class="muted"></p>
 
         <div class="subcard">
-          <h4>Datos generales y Tiempo</h4>
+          <h4>Datos generales y Tiempo (Open-Meteo)</h4>
           <div class="grid2">
-            <label class="field">Nombre de tu madre
-              <input id="md_seniorName" placeholder="Isabel" />
-            </label>
-            <label class="field">PIN del cuidador
-              <input id="md_caregiverPin" placeholder="1234" />
-            </label>
-            <label class="field">Ciudad (Open-Meteo)
-              <input id="md_cityName" placeholder="Madrid" />
-            </label>
-            <label class="field">Latitud
-              <input id="md_latitude" type="number" step="0.0001" />
-            </label>
-            <label class="field">Longitud
-              <input id="md_longitude" type="number" step="0.0001" />
-            </label>
+            <label class="field">Nombre de tu madre <input id="md_seniorName" /></label>
+            <label class="field">PIN del cuidador <input id="md_caregiverPin" /></label>
+            <label class="field">Ciudad <input id="md_cityName" /></label>
+            <label class="field">Latitud <input id="md_latitude" type="number" step="0.0001" /></label>
+            <label class="field">Longitud <input id="md_longitude" type="number" step="0.0001" /></label>
             <label class="check" style="margin-top:20px;"><input id="md_darkTheme" type="checkbox" /> Modo oscuro</label>
           </div>
         </div>
@@ -173,61 +293,36 @@
           <div class="grid2" style="margin-top:10px;">
             <input id="newMedName" placeholder="Nombre (ej: Pastilla tensión)" />
             <input id="newMedInst" placeholder="Indicaciones (ej: Con el desayuno)" />
-            <select id="newMedSlot">
-              <option value="MORNING">Mañana</option>
-              <option value="EVENING">Tarde / Noche</option>
-            </select>
-            <select id="newMedFreq">
-              <option value="DAILY">Todos los días</option>
-              <option value="WEEKLY">Semanal</option>
-              <option value="BIWEEKLY">Cada 15 días</option>
-            </select>
+            <select id="newMedSlot"><option value="MORNING">Mañana</option><option value="EVENING">Tarde / Noche</option></select>
+            <select id="newMedFreq"><option value="DAILY">Todos los días</option><option value="WEEKLY">Semanal</option><option value="BIWEEKLY">Cada 14 días</option></select>
           </div>
           <button class="secondary" style="margin-top:8px;" onclick="addMedication()">+ Añadir pastilla</button>
         </div>
 
         <div class="subcard">
-          <h4>👶 ¿Dónde está el nieto? (Bruno-Sync)</h4>
+          <h4>👶 ¿Dónde está el nieto? (Bruno-Sync / Calendario)</h4>
           <div class="grid2">
-            <label class="field">Nombre del nieto
-              <input id="md_grandchildName" placeholder="Bruno" />
-            </label>
-            <label class="field">URL Bruno-Sync
-              <input id="md_brunoSyncBaseUrl" placeholder="https://bruno.patunet.eu" />
-            </label>
-            <label class="field">API Key Bruno-Sync
-              <input id="md_brunoSyncApiKey" type="password" />
-            </label>
-            <label class="field">Etiqueta casa de Mamá
-              <input id="md_momLabel" />
-            </label>
-            <label class="field">Etiqueta casa de Papá
-              <input id="md_dadLabel" />
-            </label>
+            <label class="field">Nombre del nieto <input id="md_grandchildName" /></label>
+            <label class="field">URL Bruno-Sync <input id="md_brunoSyncBaseUrl" /></label>
+            <label class="field">API Key Bruno-Sync <input id="md_brunoSyncApiKey" type="password" /></label>
+            <label class="field">URL calendario .ics (alternativa) <input id="md_grandchildIcsUrl" /></label>
+            <label class="field">Calendario local del móvil <input id="md_grandchildLocalCalendarName" /></label>
+            <label class="field">Palabras clave Mamá <input id="md_momHomeKeywords" /></label>
+            <label class="field">Palabras clave Papá <input id="md_dadHomeKeywords" /></label>
+            <label class="field">Etiqueta casa de Mamá <input id="md_momLabel" /></label>
+            <label class="field">Etiqueta casa de Papá <input id="md_dadLabel" /></label>
           </div>
         </div>
 
         <div class="subcard">
           <h4>🖼️ Recuerdos (Immich) y Marco de Fotos</h4>
           <div class="grid2">
-            <label class="field">URL Immich
-              <input id="md_immichBaseUrl" placeholder="https://fotos.patunet.eu" />
-            </label>
-            <label class="field">API Key Immich
-              <input id="md_immichApiKey" type="password" />
-            </label>
-            <label class="field">Tags (separados por coma)
-              <input id="md_immichTags" placeholder="mama, recuerdos" />
-            </label>
-            <label class="field">ID de álbum (opcional)
-              <input id="md_immichAlbumId" />
-            </label>
-            <label class="field">Fotos diarias (3-25)
-              <input id="md_dailyMemoriesCount" type="number" min="3" max="25" />
-            </label>
-            <label class="field">Segundos por foto en marco
-              <input id="md_photoFrameIntervalSeconds" type="number" min="5" max="120" />
-            </label>
+            <label class="field">URL Immich <input id="md_immichBaseUrl" /></label>
+            <label class="field">API Key Immich <input id="md_immichApiKey" type="password" /></label>
+            <label class="field">Tags (coma) <input id="md_immichTags" /></label>
+            <label class="field">ID de álbum (opcional) <input id="md_immichAlbumId" /></label>
+            <label class="field">Fotos diarias (3-25) <input id="md_dailyMemoriesCount" type="number" min="3" max="25" /></label>
+            <label class="field">Segundos por foto <input id="md_photoFrameIntervalSeconds" type="number" min="5" max="120" /></label>
           </div>
           <label class="check" style="margin-top:10px;"><input id="md_autoPhotoFrameOnCharge" type="checkbox" /> Activar marco de fotos automáticamente al cargar</label>
         </div>
@@ -235,21 +330,11 @@
         <div class="subcard">
           <h4>📰 Noticias y 💬 Telegram</h4>
           <div class="grid2">
-            <label class="field">URL RSS de noticias
-              <input id="md_newsRssUrl" />
-            </label>
-            <label class="field">Máx. titulares (1-15)
-              <input id="md_maxHeadlines" type="number" min="1" max="15" />
-            </label>
-            <label class="field">Token del Bot Telegram
-              <input id="md_telegramBotToken" type="password" />
-            </label>
-            <label class="field">Chat ID del cuidador
-              <input id="md_telegramChatId" />
-            </label>
-            <label class="field">Nombre mostrado en notas
-              <input id="md_caregiverDisplayName" placeholder="Tu familia" />
-            </label>
+            <label class="field">URL RSS <input id="md_newsRssUrl" /></label>
+            <label class="field">Máx. titulares (1-15) <input id="md_maxHeadlines" type="number" min="1" max="15" /></label>
+            <label class="field">Token Bot Telegram <input id="md_telegramBotToken" type="password" /></label>
+            <label class="field">Chat ID cuidador <input id="md_telegramChatId" /></label>
+            <label class="field">Nombre en notas <input id="md_caregiverDisplayName" /></label>
           </div>
         </div>
 
@@ -257,60 +342,57 @@
           <h4>🎂 Cumpleaños familiares</h4>
           <div id="bdaysList"></div>
           <div class="grid2" style="margin-top:10px;">
-            <input id="newBdayName" placeholder="Nombre (ej: Bruno)" />
-            <input id="newBdayRel" placeholder="Parentesco (ej: Nieto)" />
+            <input id="newBdayName" placeholder="Nombre" />
+            <input id="newBdayRel" placeholder="Parentesco" />
             <input id="newBdayDay" type="number" min="1" max="31" placeholder="Día (1-31)" />
             <input id="newBdayMonth" type="number" min="1" max="12" placeholder="Mes (1-12)" />
           </div>
           <button class="secondary" style="margin-top:8px;" onclick="addBirthday()">+ Añadir cumpleaños</button>
         </div>
 
-        <button class="primary" onclick="saveMiDiaForm()">Guardar y publicar a Mi Día</button>
+        <button class="primary" onclick="saveMiDiaForm()">Guardar y enviar a Mi Día</button>
         <p id="midiaMsg"></p>
       </section>
 
-      <!-- TAB 3: MDM -->
+      <!-- TAB: PERMISOS -->
+      <section id="tab-perms" class="card hidden">
+        <h3>Estado de permisos en este teléfono</h3>
+        <p class="muted">Se actualiza automáticamente cada vez que el teléfono conecta con el Portal.</p>
+        <div id="permsGrid" class="perm-grid"></div>
+      </section>
+
+      <!-- TAB: MDM -->
       <section id="tab-mdm" class="card hidden">
         <h3>Control Remoto / Device Owner (MDM)</h3>
         <div style="display:grid; gap:12px; max-width:560px;">
           <label class="field">Canal de actualizaciones
-            <select id="polChannel">
-              <option value="stable">stable (Producción)</option>
-              <option value="beta">beta (Pruebas)</option>
-            </select>
+            <select id="polChannel"><option value="stable">stable (Producción)</option><option value="beta">beta (Pruebas)</option></select>
           </label>
-          <label class="field">Tag de release objetivo (opcional, ej: v1.5)
-            <input id="polTargetTag" placeholder="Vacío = último release del canal" />
-          </label>
-          <label class="check"><input id="polHideWa" type="checkbox" /> Ocultar WhatsApp oficial en el teléfono (requiere Device Owner)</label>
+          <label class="field">Tag de release objetivo (opcional) <input id="polTargetTag" placeholder="Vacío = último release" /></label>
           <label class="check"><input id="polSilentOta" type="checkbox" /> Instalar actualizaciones OTA silenciosamente sin prompts (requiere Device Owner)</label>
           <div class="row">
-            <label class="field" style="flex:1;">Ventana SO inicio (hora 0-23)
-              <input id="polOsStart" type="number" min="0" max="23" value="2" />
-            </label>
-            <label class="field" style="flex:1;">Ventana SO fin (hora 0-23)
-              <input id="polOsEnd" type="number" min="0" max="23" value="5" />
-            </label>
+            <label class="field" style="flex:1;">Ventana SO inicio (0-23) <input id="polOsStart" type="number" min="0" max="23" value="2" /></label>
+            <label class="field" style="flex:1;">Ventana SO fin (0-23) <input id="polOsEnd" type="number" min="0" max="23" value="5" /></label>
           </div>
-          <button class="primary" onclick="savePolicy()">Guardar políticas de este teléfono</button>
+          <button class="primary" onclick="savePolicy()">Guardar políticas MDM</button>
           <p id="polMsg"></p>
         </div>
-        <hr style="border-color:#334155; margin:20px 0;" />
+        <hr style="border-color:var(--border); margin:20px 0;" />
         <h4>Promover configuración a otro teléfono</h4>
         <div class="row">
           <select id="cloneTargetSelect" style="max-width:260px;"></select>
-          <button class="secondary" onclick="cloneToTarget()">Copiar config de este teléfono al destino</button>
+          <button class="secondary" onclick="cloneToTarget()">Copiar config al destino</button>
         </div>
         <p id="cloneMsg"></p>
       </section>
 
-      <!-- TAB 4: PUENTE WHATSAPP -->
+      <!-- TAB: PUENTE WHATSAPP -->
       <section id="tab-wa" class="card hidden">
         <h3>Puente WhatsApp (WAHA)</h3>
         <p id="wahaStatus" class="muted">Comprobando estado de WAHA...</p>
         <button class="primary" onclick="loadWahaQr()">Mostrar / Actualizar QR de vinculación</button>
         <div><img id="wahaQr" class="qr hidden" alt="QR de WhatsApp" /></div>
-        <hr style="border-color:#334155; margin:20px 0;" />
+        <hr style="border-color:var(--border); margin:20px 0;" />
         <h4>Control de chats permitidos</h4>
         <label class="check" style="margin-bottom:10px;"><input id="waAllowGroups" type="checkbox" /> Permitir grupos automáticamente (desactivado por defecto)</label>
         <label class="field">IDs de chats permitidos (uno por línea; vacío = todos los chats individuales)
@@ -319,17 +401,145 @@
         <button class="primary" style="margin-top:10px;" onclick="saveWaSettings()">Guardar filtro de WhatsApp</button>
         <p id="waMsg"></p>
       </section>
-    </div>
+    </section>
   </main>
 
   <script>
     const HOME_BUTTONS = ['CALL', 'MESSAGES', 'CAMERA', 'PHOTOS', 'INSTAGRAM', 'APPS'];
+    const PERM_LABELS = {
+      callPhone: 'Llamar (CALL_PHONE)',
+      sendSms: 'SMS SOS (SEND_SMS)',
+      location: 'Ubicación GPS',
+      contacts: 'Contactos',
+      calendar: 'Calendario',
+      callLog: 'Llamadas perdidas',
+      recordAudio: 'Micrófono (dictado)',
+      notifications: 'Leer avisos',
+      defaultDialer: 'Teléfono predeterminado',
+      defaultLauncher: 'Launcher predeterminado',
+      installPackages: 'Instalar OTA',
+      batteryOptIgnored: 'Sin ahorro batería'
+    };
+
     let adminPassword = '';
     let activeDeviceId = 'mama';
     let currentMeds = [];
     let currentBdays = [];
     let portalDeviceApiKey = '';
     let apiKeyVisible = false;
+
+    async function api(url, opts = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      if (adminPassword) headers['X-Admin-Password'] = adminPassword;
+      return fetch(url, Object.assign({}, opts, { headers }));
+    }
+
+    function formatConnBadge(t) {
+      const lastPing = (t && (t.lastHeartbeatAt || t.lastSeenApp || t.lastSeenMiDia)) || null;
+      if (!lastPing) return { text: '⚪ Sin conexión aún', cls: '' };
+      const diffMin = Math.floor((Date.now() - new Date(lastPing).getTime()) / 60000);
+      if (diffMin <= 15) return { text: `🟢 Conectado (hace ${diffMin} min)`, cls: 'badge-ok' };
+      if (diffMin <= 120) return { text: `🟡 Visto hace ${diffMin} min`, cls: 'badge-warn' };
+      return { text: `🔴 Sin señal (hace ${Math.floor(diffMin / 60)} h)`, cls: 'badge-err' };
+    }
+
+    async function loadFleet() {
+      const res = await api('/admin/api/overview?deviceId=' + encodeURIComponent(activeDeviceId));
+      if (!res.ok) return false;
+      const data = await res.json();
+      renderFleet(data.devices || []);
+      return true;
+    }
+
+    function renderFleet(devices) {
+      const grid = document.getElementById('fleetGrid');
+      grid.innerHTML = devices.map(d => {
+        const t = d.telemetry || {};
+        const conn = formatConnBadge(t);
+        const bat = typeof t.batteryPercent === 'number' ? `🔋 ${t.batteryPercent}%${t.isCharging ? ' ⚡' : ''}` : '🔋 --';
+        const net = t.networkType ? `📶 ${t.networkType}` : '📶 --';
+        const perms = t.permissions ? Object.values(t.permissions) : [];
+        const permsOk = perms.filter(Boolean).length;
+        const permBadge = perms.length ? `🔐 Permisos: ${permsOk}/${perms.length}` : '🔐 Permisos: sin datos';
+        return `
+          <div class="device-card">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <div style="font-size:18px; font-weight:700;">${d.label}</div>
+                <div class="muted">ID: <code>${d.id}</code> · ${t.deviceModel || 'Modelo pendiente'}</div>
+              </div>
+              <span class="badge ${conn.cls}">${conn.text}</span>
+            </div>
+            <div class="row">
+              <span class="badge">${bat}</span>
+              <span class="badge">${net}</span>
+              <span class="badge">${permBadge}</span>
+            </div>
+            <div class="muted">Inicio Fácil: v${t.appVersion || '?'} · Mi Día: v${t.miDiaVersion || '?'}</div>
+            <button class="primary" onclick="openDevice('${d.id}')">Abrir configuración →</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function openDevice(id) {
+      activeDeviceId = id;
+      const ok = await loadOverview(id);
+      if (ok) {
+        document.getElementById('fleetView').classList.add('hidden');
+        document.getElementById('deviceView').classList.remove('hidden');
+      }
+    }
+
+    function backToFleet() {
+      document.getElementById('deviceView').classList.add('hidden');
+      document.getElementById('fleetView').classList.remove('hidden');
+      loadFleet();
+    }
+
+    async function tryAutoLoginAuthentik() {
+      try {
+        const who = await api('/admin/api/whoami');
+        if (!who.ok) return;
+        const info = await who.json();
+        if (await loadFleet()) {
+          document.getElementById('loginCard').classList.add('hidden');
+          document.getElementById('fleetView').classList.remove('hidden');
+          document.getElementById('connBadge').textContent = `Conectado: ${info.user} (${info.via})`;
+          document.getElementById('connBadge').className = 'status-ok';
+        }
+      } catch (_) {}
+    }
+    window.addEventListener('DOMContentLoaded', tryAutoLoginAuthentik);
+
+    async function login() {
+      adminPassword = document.getElementById('adminPass').value.trim();
+      if (!(await loadFleet())) {
+        document.getElementById('loginErr').textContent = 'Contraseña incorrecta.';
+        return;
+      }
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('fleetView').classList.remove('hidden');
+      document.getElementById('connBadge').textContent = 'Conectado (local)';
+      document.getElementById('connBadge').className = 'status-ok';
+    }
+
+    function showTab(name, btn) {
+      document.querySelectorAll('#deviceView section[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('#deviceView .tab').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      if (btn) btn.classList.add('active');
+      if (name === 'wa') refreshWahaStatus();
+    }
+
+    async function loadOverview(deviceId = activeDeviceId) {
+      const res = await api(`/admin/api/overview?deviceId=${encodeURIComponent(deviceId)}`);
+      if (!res.ok) return false;
+      const data = await res.json();
+      activeDeviceId = data.activeDevice.id;
+      renderOverview(data);
+      return true;
+    }
 
     function toggleApiKey() {
       apiKeyVisible = !apiKeyVisible;
@@ -342,22 +552,19 @@
         await navigator.clipboard.writeText(portalDeviceApiKey);
         document.getElementById('copyKeyMsg').textContent = '✅ Copiada';
         setTimeout(() => { document.getElementById('copyKeyMsg').textContent = ''; }, 2500);
-      } catch (_) {
-        prompt('Copia la API Key:', portalDeviceApiKey);
-      }
+      } catch (_) { prompt('Copia la API Key:', portalDeviceApiKey); }
     }
 
     async function checkDeviceStatus() {
       const msgEl = document.getElementById('copyKeyMsg');
       msgEl.textContent = '⏳ Comprobando...';
       const ok = await loadOverview(activeDeviceId);
-      const now = new Date().toLocaleTimeString('es-ES');
-      msgEl.textContent = ok ? `✅ Estado actualizado (${now})` : '❌ Error al consultar estado';
+      msgEl.textContent = ok ? `✅ Actualizado (${new Date().toLocaleTimeString('es-ES')})` : '❌ Error';
       setTimeout(() => { msgEl.textContent = ''; }, 3500);
     }
 
     async function rotateDeviceApiKey() {
-      if (!confirm(`¿Generar una nueva API Key para [${activeDeviceId}]? Deberás pegarla en el móvil.`)) return;
+      if (!confirm(`¿Generar nueva API Key para [${activeDeviceId}]?`)) return;
       const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/rotate-key`, { method: 'POST' });
       if (res.ok) {
         const out = await res.json();
@@ -368,63 +575,9 @@
       }
     }
 
-    function showTab(name, btn) {
-      document.querySelectorAll('section[id^="tab-"]').forEach(el => el.classList.add('hidden'));
-      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-      document.getElementById('tab-' + name).classList.remove('hidden');
-      if (btn) btn.classList.add('active');
-      if (name === 'wa') refreshWahaStatus();
-    }
-
-    async function api(url, opts = {}) {
-      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
-      if (adminPassword) headers['X-Admin-Password'] = adminPassword;
-      return fetch(url, Object.assign({}, opts, { headers }));
-    }
-
-    async function loadOverview(deviceId = activeDeviceId) {
-      const res = await api(`/admin/api/overview?deviceId=${encodeURIComponent(deviceId)}`);
-      if (!res.ok) return false;
-      const data = await res.json();
-      activeDeviceId = data.activeDevice.id;
-      renderOverview(data);
-      return true;
-    }
-
-    async function tryAutoLoginAuthentik() {
-      try {
-        const who = await api('/admin/api/whoami');
-        if (!who.ok) return;
-        const info = await who.json();
-        const ok = await loadOverview(activeDeviceId);
-        if (!ok) return;
-        document.getElementById('loginCard').classList.add('hidden');
-        document.getElementById('portalApp').classList.remove('hidden');
-        document.getElementById('connBadge').textContent = `Conectado: ${info.user} (${info.via})`;
-        document.getElementById('connBadge').className = 'status-ok';
-      } catch (_) {}
-    }
-    window.addEventListener('DOMContentLoaded', tryAutoLoginAuthentik);
-
-    async function login() {
-      adminPassword = document.getElementById('adminPass').value.trim();
-      const ok = await loadOverview(activeDeviceId);
-      if (!ok) {
-        document.getElementById('loginErr').textContent = 'Contraseña incorrecta.';
-        return;
-      }
-      document.getElementById('loginCard').classList.add('hidden');
-      document.getElementById('portalApp').classList.remove('hidden');
-      document.getElementById('connBadge').textContent = 'Conectado (local)';
-      document.getElementById('connBadge').className = 'status-ok';
-    }
-
     function renderMeds() {
       const container = document.getElementById('medsList');
-      if (!currentMeds.length) {
-        container.innerHTML = '<p class="muted">Sin pastillas configuradas todavía.</p>';
-        return;
-      }
+      if (!currentMeds.length) { container.innerHTML = '<p class="muted">Sin pastillas configuradas.</p>'; return; }
       container.innerHTML = currentMeds.map((m, i) => `
         <div class="item-row">
           <div><strong>${m.name}</strong> <span class="muted">(${m.timeSlot === 'EVENING' ? 'Tarde/Noche' : 'Mañana'} · ${m.frequency})</span><div class="muted">${m.instructions || ''}</div></div>
@@ -432,19 +585,10 @@
         </div>
       `).join('');
     }
-
     function addMedication() {
       const name = document.getElementById('newMedName').value.trim();
       if (!name) return;
-      currentMeds.push({
-        id: 'med_' + Date.now(),
-        name,
-        instructions: document.getElementById('newMedInst').value.trim(),
-        timeSlot: document.getElementById('newMedSlot').value,
-        frequency: document.getElementById('newMedFreq').value,
-        dayOfWeek: 1,
-        startEpochDay: 0
-      });
+      currentMeds.push({ id: 'med_' + Date.now(), name, instructions: document.getElementById('newMedInst').value.trim(), timeSlot: document.getElementById('newMedSlot').value, frequency: document.getElementById('newMedFreq').value, dayOfWeek: 1, startEpochDay: 0 });
       document.getElementById('newMedName').value = '';
       document.getElementById('newMedInst').value = '';
       renderMeds();
@@ -453,10 +597,7 @@
 
     function renderBdays() {
       const container = document.getElementById('bdaysList');
-      if (!currentBdays.length) {
-        container.innerHTML = '<p class="muted">Sin cumpleaños configurados.</p>';
-        return;
-      }
+      if (!currentBdays.length) { container.innerHTML = '<p class="muted">Sin cumpleaños configurados.</p>'; return; }
       container.innerHTML = currentBdays.map((b, i) => `
         <div class="item-row">
           <div><strong>${b.name}</strong> <span class="muted">${b.relation ? '(' + b.relation + ') · ' : ''}${b.day}/${b.month}</span></div>
@@ -464,7 +605,6 @@
         </div>
       `).join('');
     }
-
     function addBirthday() {
       const name = document.getElementById('newBdayName').value.trim();
       const day = Number(document.getElementById('newBdayDay').value);
@@ -483,37 +623,25 @@
       portalDeviceApiKey = data.deviceApiKey || '';
       document.getElementById('portalApiKeyDisplay').textContent = apiKeyVisible ? portalDeviceApiKey : '••••••••••••••••';
       const dev = data.activeDevice;
-      const sel = document.getElementById('deviceSelect');
+      document.getElementById('devTitle').textContent = `${dev.label} (${dev.id})`;
+
       const cloneSel = document.getElementById('cloneTargetSelect');
-      sel.innerHTML = '';
       cloneSel.innerHTML = '';
       (data.devices || []).forEach(d => {
-        const opt = document.createElement('option');
-        opt.value = d.id;
-        opt.textContent = `${d.label} (${d.id})`;
-        if (d.id === dev.id) opt.selected = true;
-        sel.appendChild(opt);
         if (d.id !== dev.id) {
-          const opt2 = document.createElement('option');
-          opt2.value = d.id;
-          opt2.textContent = `${d.label} (${d.id})`;
-          cloneSel.appendChild(opt2);
+          const opt = document.createElement('option');
+          opt.value = d.id;
+          opt.textContent = `${d.label} (${d.id})`;
+          cloneSel.appendChild(opt);
         }
       });
 
       const t = dev.telemetry || {};
-      const lastPing = t.lastHeartbeatAt || t.lastSeenApp || t.lastSeenMiDia;
-      let connBadge = '⚪ Sin conexión aún';
-      if (lastPing) {
-        const diffMin = Math.floor((Date.now() - new Date(lastPing).getTime()) / 60000);
-        connBadge = diffMin <= 15 ? `🟢 Conectado (hace ${diffMin} min)` : diffMin <= 120 ? `🟡 Visto hace ${diffMin} min` : `🔴 Sin señal (hace ${Math.floor(diffMin / 60)} h)`;
-      }
-      const batText = typeof t.batteryPercent === 'number'
-        ? `🔋 ${t.batteryPercent}%${t.isCharging ? ' ⚡ Cargando' : ''}`
-        : '🔋 Sin datos';
+      const conn = formatConnBadge(t);
+      const batText = typeof t.batteryPercent === 'number' ? `🔋 ${t.batteryPercent}%${t.isCharging ? ' ⚡ Cargando' : ''}` : '🔋 Sin datos';
       const netText = t.networkType ? `📶 ${t.networkType}` : '📶 Red desconocida';
       document.getElementById('deviceBadges').innerHTML = `
-        <span class="badge">${connBadge}</span>
+        <span class="badge ${conn.cls}">${conn.text}</span>
         <span class="badge">${batText}</span>
         <span class="badge">${netText}</span>
         <span class="badge">Canal: ${dev.updateChannel || 'stable'}</span>
@@ -521,9 +649,18 @@
       `;
       document.getElementById('deviceTelemetry').textContent =
         `${t.deviceModel || 'Modelo desconocido'} (${t.androidVersion || 'Android ?'}) · ` +
-        `Inicio Fácil: v${t.appVersion || '?'} · Mi Día: v${t.miDiaVersion || '?'} · Último ping: ${lastPing || 'Nunca'}`;
+        `Inicio Fácil: v${t.appVersion || '?'} · Mi Día: v${t.miDiaVersion || '?'} · Último ping: ${t.lastHeartbeatAt || 'Nunca'}`;
 
-      // Poblar formulario Inicio Fácil
+      // Permisos
+      const perms = t.permissions || {};
+      const permEntries = Object.keys(PERM_LABELS);
+      document.getElementById('permsGrid').innerHTML = permEntries.map(k => {
+        const val = perms[k];
+        if (val === undefined) return `<div class="perm-pill"><span>${PERM_LABELS[k]}</span><span>--</span></div>`;
+        return `<div class="perm-pill ${val ? 'perm-ok' : 'perm-bad'}"><span>${PERM_LABELS[k]}</span><span>${val ? '✅ OK' : '❌ Falta'}</span></div>`;
+      }).join('');
+
+      // Inicio Fácil
       const appCfg = data.appConfig.config || {};
       document.getElementById('appMeta').textContent = `[${dev.id}] Revisión #${data.appConfig.revision} · Actualizado: ${data.appConfig.updatedAt || 'Nunca'}`;
       document.getElementById('app_emergencyNumber').value = appCfg.emergencyNumber || '112';
@@ -537,7 +674,7 @@
       const vis = Array.isArray(appCfg.visibleButtons) ? appCfg.visibleButtons : HOME_BUTTONS;
       HOME_BUTTONS.forEach(b => { document.getElementById('btn_' + b).checked = vis.includes(b); });
 
-      // Poblar formulario Mi Día
+      // Mi Día
       const md = data.miDiaConfig.config || {};
       document.getElementById('midiaMeta').textContent = `[${dev.id}] Revisión #${data.miDiaConfig.revision} · Actualizado: ${data.miDiaConfig.updatedAt || 'Nunca'}`;
       document.getElementById('md_seniorName').value = md.seniorName || 'Isabel';
@@ -549,6 +686,10 @@
       document.getElementById('md_grandchildName').value = md.grandchildName || 'Bruno';
       document.getElementById('md_brunoSyncBaseUrl').value = md.brunoSyncBaseUrl || 'https://bruno.patunet.eu';
       document.getElementById('md_brunoSyncApiKey').value = md.brunoSyncApiKey || '';
+      document.getElementById('md_grandchildIcsUrl').value = md.grandchildIcsUrl || '';
+      document.getElementById('md_grandchildLocalCalendarName').value = md.grandchildLocalCalendarName || '';
+      document.getElementById('md_momHomeKeywords').value = md.momHomeKeywords || 'mamá, mama, casa, conmigo, abuela';
+      document.getElementById('md_dadHomeKeywords').value = md.dadHomeKeywords || 'papá, papa, padre';
       document.getElementById('md_momLabel').value = md.momLabel || 'en tu casa (con Mamá)';
       document.getElementById('md_dadLabel').value = md.dadLabel || 'en casa de su Papá';
       document.getElementById('md_immichBaseUrl').value = md.immichBaseUrl || '';
@@ -568,16 +709,15 @@
       renderMeds();
       renderBdays();
 
-      // Poblar MDM
+      // MDM
       const pol = dev.policy || {};
       document.getElementById('polChannel').value = dev.updateChannel || 'stable';
       document.getElementById('polTargetTag').value = dev.targetReleaseTag || '';
-      document.getElementById('polHideWa').checked = Boolean(pol.hideOfficialWhatsApp);
       document.getElementById('polSilentOta').checked = pol.silentOtaEnabled !== false;
       document.getElementById('polOsStart').value = pol.osUpdateWindowStartHour ?? 2;
       document.getElementById('polOsEnd').value = pol.osUpdateWindowEndHour ?? 5;
 
-      // Poblar WA
+      // WA
       document.getElementById('waAllowGroups').checked = Boolean(data.whatsappSettings.allowGroups);
       document.getElementById('waAllowedIds').value = (data.whatsappSettings.allowedChatIds || []).join('\n');
     }
@@ -594,20 +734,12 @@
         allowGroupReplyByVoice: document.getElementById('app_allowGroupReplyByVoice').checked,
         visibleButtons: HOME_BUTTONS.filter(b => document.getElementById('btn_' + b).checked)
       };
-      const res = await api(`/admin/api/config/app?deviceId=${encodeURIComponent(activeDeviceId)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ deviceId: activeDeviceId, config: options })
-      });
+      const res = await api(`/admin/api/config/app?deviceId=${encodeURIComponent(activeDeviceId)}`, { method: 'PUT', body: JSON.stringify({ deviceId: activeDeviceId, config: options }) });
       const out = await res.json();
       const el = document.getElementById('appMsg');
-      if (res.ok) {
-        el.className = 'status-ok';
-        el.textContent = `✅ Guardado en [${activeDeviceId}] (Revisión #${out.revision}). El JSON se generó automáticamente en el servidor.`;
-        await loadOverview(activeDeviceId);
-      } else {
-        el.className = 'status-err';
-        el.textContent = '❌ Error al guardar configuración.';
-      }
+      el.className = res.ok ? 'status-ok' : 'status-err';
+      el.textContent = res.ok ? `✅ Guardado (Revisión #${out.revision}). El móvil lo aplicará al conectarse.` : '❌ Error al guardar.';
+      if (res.ok) await loadOverview(activeDeviceId);
     }
 
     async function saveMiDiaForm() {
@@ -621,6 +753,10 @@
         grandchildName: document.getElementById('md_grandchildName').value,
         brunoSyncBaseUrl: document.getElementById('md_brunoSyncBaseUrl').value,
         brunoSyncApiKey: document.getElementById('md_brunoSyncApiKey').value,
+        grandchildIcsUrl: document.getElementById('md_grandchildIcsUrl').value,
+        grandchildLocalCalendarName: document.getElementById('md_grandchildLocalCalendarName').value,
+        momHomeKeywords: document.getElementById('md_momHomeKeywords').value,
+        dadHomeKeywords: document.getElementById('md_dadHomeKeywords').value,
         momLabel: document.getElementById('md_momLabel').value,
         dadLabel: document.getElementById('md_dadLabel').value,
         immichBaseUrl: document.getElementById('md_immichBaseUrl').value,
@@ -638,82 +774,57 @@
         medications: currentMeds,
         birthdays: currentBdays
       };
-      const res = await api(`/admin/api/config/mi-dia?deviceId=${encodeURIComponent(activeDeviceId)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ deviceId: activeDeviceId, config: options })
-      });
+      const res = await api(`/admin/api/config/mi-dia?deviceId=${encodeURIComponent(activeDeviceId)}`, { method: 'PUT', body: JSON.stringify({ deviceId: activeDeviceId, config: options }) });
       const out = await res.json();
       const el = document.getElementById('midiaMsg');
-      if (res.ok) {
-        el.className = 'status-ok';
-        el.textContent = `✅ Guardado en [${activeDeviceId}] (Revisión #${out.revision}). El JSON se generó automáticamente en el servidor.`;
-        await loadOverview(activeDeviceId);
-      } else {
-        el.className = 'status-err';
-        el.textContent = '❌ Error al guardar configuración.';
-      }
+      el.className = res.ok ? 'status-ok' : 'status-err';
+      el.textContent = res.ok ? `✅ Guardado (Revisión #${out.revision}). Mi Día lo aplicará al conectarse.` : '❌ Error al guardar.';
+      if (res.ok) await loadOverview(activeDeviceId);
     }
 
     async function requestPull(target) {
       const msgEl = document.getElementById(target === 'app' ? 'appMsg' : 'midiaMsg');
       const res = await api(`/admin/api/config/${target}/pull?deviceId=${encodeURIComponent(activeDeviceId)}`, { method: 'POST' });
-      if (res.ok) {
-        msgEl.className = 'status-ok';
-        msgEl.textContent = `⏳ Pull solicitado para [${activeDeviceId}]. En la próxima conexión del móvil se actualizará este formulario.`;
-      } else {
-        msgEl.className = 'status-err';
-        msgEl.textContent = '❌ No se pudo solicitar el pull.';
-      }
+      msgEl.className = res.ok ? 'status-ok' : 'status-err';
+      msgEl.textContent = res.ok ? `⏳ Pull solicitado para [${activeDeviceId}].` : '❌ Error solicitando pull.';
     }
 
     async function submitImportedJson(target, rawJson) {
       const msgEl = document.getElementById(target === 'app' ? 'appMsg' : 'midiaMsg');
       try {
-        const res = await api(`/admin/api/config/${target}/import?deviceId=${encodeURIComponent(activeDeviceId)}`, {
-          method: 'POST',
-          body: JSON.stringify({ deviceId: activeDeviceId, rawJson })
-        });
+        const res = await api(`/admin/api/config/${target}/import?deviceId=${encodeURIComponent(activeDeviceId)}`, { method: 'POST', body: JSON.stringify({ deviceId: activeDeviceId, rawJson }) });
         const out = await res.json();
-        if (!res.ok) throw new Error(out.detail || out.error || 'Error importando');
+        if (!res.ok) throw new Error(out.detail || out.error || 'Error');
         msgEl.className = 'status-ok';
-        msgEl.textContent = `✅ JSON importado en [${activeDeviceId}] (Revisión #${out.revision}). Opciones del formulario actualizadas.`;
+        msgEl.textContent = `✅ JSON importado (Revisión #${out.revision}).`;
         await loadOverview(activeDeviceId);
       } catch (e) {
         msgEl.className = 'status-err';
-        msgEl.textContent = '❌ No se pudo importar el JSON: ' + e.message;
+        msgEl.textContent = '❌ Error importando JSON: ' + e.message;
       }
     }
-
     function importJsonFile(target, inputEl) {
       const file = inputEl.files && inputEl.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        submitImportedJson(target, String(reader.result || ''));
-        inputEl.value = '';
-      };
+      reader.onload = () => { submitImportedJson(target, String(reader.result || '')); inputEl.value = ''; };
       reader.readAsText(file);
     }
-
     function importJsonPrompt(target) {
-      const pasted = prompt('Pega aquí el JSON exportado desde el teléfono (se aceptan versiones anteriores):');
-      if (!pasted || !pasted.trim()) return;
-      submitImportedJson(target, pasted.trim());
+      const pasted = prompt('Pega aquí el JSON exportado desde el teléfono:');
+      if (pasted && pasted.trim()) submitImportedJson(target, pasted.trim());
     }
-
-    async function switchDevice(id) { activeDeviceId = id; await loadOverview(id); }
     async function createNewDevice() {
       const id = prompt('ID corto para el nuevo teléfono (ej: pruebas, abuelo):');
       if (!id || !id.trim()) return;
       const label = prompt('Nombre descriptivo:', id.trim());
       const res = await api('/admin/api/devices', { method: 'POST', body: JSON.stringify({ id: id.trim(), label }) });
-      if (res.ok) { const created = await res.json(); await loadOverview(created.id); }
+      if (res.ok) { await loadFleet(); }
     }
     async function savePolicy() {
       const payload = {
         updateChannel: document.getElementById('polChannel').value,
         targetReleaseTag: document.getElementById('polTargetTag').value.trim(),
-        hideOfficialWhatsApp: document.getElementById('polHideWa').checked,
         silentOtaEnabled: document.getElementById('polSilentOta').checked,
         osUpdateWindowStartHour: Number(document.getElementById('polOsStart').value || 2),
         osUpdateWindowEndHour: Number(document.getElementById('polOsEnd').value || 5)
@@ -721,7 +832,7 @@
       const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/policy`, { method: 'PUT', body: JSON.stringify(payload) });
       const el = document.getElementById('polMsg');
       el.className = res.ok ? 'status-ok' : 'status-err';
-      el.textContent = res.ok ? `✅ Políticas guardadas para [${activeDeviceId}].` : '❌ Error guardando políticas.';
+      el.textContent = res.ok ? `✅ Políticas guardadas.` : '❌ Error guardando políticas.';
       if (res.ok) await loadOverview(activeDeviceId);
     }
     async function cloneToTarget() {
@@ -730,7 +841,7 @@
       const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/clone-to/${encodeURIComponent(targetId)}`, { method: 'POST' });
       const el = document.getElementById('cloneMsg');
       el.className = res.ok ? 'status-ok' : 'status-err';
-      el.textContent = res.ok ? `✅ Configuración copiada de [${activeDeviceId}] a [${targetId}].` : '❌ Error clonando.';
+      el.textContent = res.ok ? `✅ Configuración copiada a [${targetId}].` : '❌ Error clonando.';
     }
     async function refreshWahaStatus() {
       const res = await api('/admin/api/waha/status');
@@ -741,11 +852,7 @@
       const headers = adminPassword ? { 'X-Admin-Password': adminPassword } : {};
       const res = await fetch('/admin/api/waha/qr', { headers });
       const img = document.getElementById('wahaQr');
-      if (!res.ok) {
-        document.getElementById('wahaStatus').textContent = 'QR no disponible (ya vinculado o WAHA iniciando).';
-        img.classList.add('hidden');
-        return;
-      }
+      if (!res.ok) { document.getElementById('wahaStatus').textContent = 'QR no disponible.'; img.classList.add('hidden'); return; }
       img.src = URL.createObjectURL(await res.blob());
       img.classList.remove('hidden');
     }
@@ -755,7 +862,7 @@
       const res = await api('/admin/api/whatsapp/settings', { method: 'PUT', body: JSON.stringify({ allowGroups, allowedChatIds }) });
       const msgEl = document.getElementById('waMsg');
       msgEl.className = res.ok ? 'status-ok' : 'status-err';
-      msgEl.textContent = res.ok ? '✅ Filtro de WhatsApp guardado.' : '❌ Error guardando filtro.';
+      msgEl.textContent = res.ok ? '✅ Filtro guardado.' : '❌ Error guardando filtro.';
     }
   </script>
 </body>
