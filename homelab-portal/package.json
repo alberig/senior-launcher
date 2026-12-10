@@ -1,0 +1,13 @@
+{
+  "name": "senior-homelab-portal",
+  "version": "1.0.0",
+  "description": "Portal Web del Cuidador y Puente WhatsApp (WAHA) para Inicio Fácil y Mi Día",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

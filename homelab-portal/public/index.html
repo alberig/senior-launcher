@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal del Cuidador — Inicio Fácil & Mi Día</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --err: #ef4444; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header { padding: 16px 24px; background: #020617; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+    .card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab { padding: 10px 18px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: var(--text); cursor: pointer; font-weight: 600; }
+    .tab.active { background: var(--accent); color: #020617; border-color: var(--accent); }
+    input, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-family: monospace; font-size: 13px; }
+    textarea { min-height: 320px; }
+    button.primary { background: var(--accent); color: #020617; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .status-ok { color: var(--ok); font-weight: 600; }
+    .status-err { color: var(--err); font-weight: 600; }
+    .hidden { display: none; }
+    img.qr { max-width: 260px; border-radius: 10px; background: #fff; padding: 8px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>🏡 Portal Remoto del Cuidador</strong>
+    <span id="connBadge" class="muted">Sin autenticar</span>
+  </header>
+  <main>
+    <div id="loginCard" class="card">
+      <h2>Acceso del Cuidador</h2>
+      <p class="muted">Introduce tu contraseña de administrador (<code>PORTAL_ADMIN_PASSWORD</code>) para gestionar Inicio Fácil, Mi Día y el Puente WhatsApp.</p>
+      <input id="adminPass" type="password" placeholder="Contraseña del cuidador" />
+      <button class="primary" onclick="login()">Entrar al Portal</button>
+      <p id="loginErr" class="status-err"></p>
+    </div>
+
+    <div id="portalApp" class="hidden">
+      <div class="tabs">
+        <button class="tab active" onclick="showTab('app', this)">📱 Inicio Fácil (:app)</button>
+        <button class="tab" onclick="showTab('midia', this)">☀️ Mi Día (:mi-dia)</button>
+        <button class="tab" onclick="showTab('wa', this)">💬 Puente WhatsApp</button>
+      </div>
+
+      <section id="tab-app" class="card">
+        <h3>Configuración Remota de Inicio Fácil</h3>
+        <p id="appMeta" class="muted"></p>
+        <textarea id="appJson" placeholder="Sube la configuración inicial desde el panel del cuidador del móvil o pega aquí el JSON de LauncherConfig"></textarea>
+        <button class="primary" onclick="saveConfig('app')">Guardar y publicar a Inicio Fácil</button>
+        <p id="appMsg"></p>
+      </section>
+
+      <section id="tab-midia" class="card hidden">
+        <h3>Configuración Remota de Mi Día</h3>
+        <p id="midiaMeta" class="muted"></p>
+        <textarea id="midiaJson" placeholder="Sube la configuración inicial desde el panel del cuidador del móvil o pega aquí el JSON de MiDiaConfig"></textarea>
+        <button class="primary" onclick="saveConfig('mi-dia')">Guardar y publicar a Mi Día</button>
+        <p id="midiaMsg"></p>
+      </section>
+
+      <section id="tab-wa" class="card hidden">
+        <h3>Puente WhatsApp (WAHA)</h3>
+        <p id="wahaStatus" class="muted">Comprobando estado de WAHA...</p>
+        <button class="primary" onclick="loadWahaQr()">Mostrar / Actualizar QR de vinculación</button>
+        <div><img id="wahaQr" class="qr hidden" alt="QR de WhatsApp" /></div>
+        <hr style="border-color:#334155; margin:20px 0;" />
+        <h4>Control de chats permitidos para mamá</h4>
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+          <input id="waAllowGroups" type="checkbox" style="width:auto;" />
+          Permitir grupos automáticamente (desactivado por defecto para evitar llamadas grupales)
+        </label>
+        <p class="muted">IDs de chats permitidos (uno por línea; vacío = todos los chats individuales):</p>
+        <textarea id="waAllowedIds" style="min-height:110px;"></textarea>
+        <button class="primary" onclick="saveWaSettings()">Guardar filtro de WhatsApp</button>
+        <p id="waMsg"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let adminPassword = '';
+
+    function showTab(name, btn) {
+      document.querySelectorAll('section[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      if (btn) btn.classList.add('active');
+      if (name === 'wa') refreshWahaStatus();
+    }
+
+    async function api(url, opts = {}) {
+      const headers = Object.assign({ 'X-Admin-Password': adminPassword, 'Content-Type': 'application/json' }, opts.headers || {});
+      return fetch(url, Object.assign({}, opts, { headers }));
+    }
+
+    async function login() {
+      adminPassword = document.getElementById('adminPass').value.trim();
+      const res = await api('/admin/api/overview');
+      if (!res.ok) {
+        document.getElementById('loginErr').textContent = 'Contraseña incorrecta.';
+        return;
+      }
+      const data = await res.json();
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('portalApp').classList.remove('hidden');
+      document.getElementById('connBadge').textContent = 'Conectado';
+      document.getElementById('connBadge').className = 'status-ok';
+      renderOverview(data);
+    }
+
+    function renderOverview(data) {
+      document.getElementById('appMeta').textContent = `Revisión: ${data.appConfig.revision} · Última actualización: ${data.appConfig.updatedAt || 'Nunca'}`;
+      document.getElementById('appJson').value = data.appConfig.config ? JSON.stringify(data.appConfig.config, null, 2) : '';
+      document.getElementById('midiaMeta').textContent = `Revisión: ${data.miDiaConfig.revision} · Última actualización: ${data.miDiaConfig.updatedAt || 'Nunca'}`;
+      document.getElementById('midiaJson').value = data.miDiaConfig.config ? JSON.stringify(data.miDiaConfig.config, null, 2) : '';
+      document.getElementById('waAllowGroups').checked = Boolean(data.whatsappSettings.allowGroups);
+      document.getElementById('waAllowedIds').value = (data.whatsappSettings.allowedChatIds || []).join('\n');
+    }
+
+    async function saveConfig(target) {
+      const isApp = target === 'app';
+      const txt = document.getElementById(isApp ? 'appJson' : 'midiaJson').value;
+      const msgEl = document.getElementById(isApp ? 'appMsg' : 'midiaMsg');
+      try {
+        const parsed = JSON.parse(txt);
+        const res = await api(`/admin/api/config/${target}`, { method: 'PUT', body: JSON.stringify({ config: parsed }) });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.error || 'Error guardando');
+        msgEl.className = 'status-ok';
+        msgEl.textContent = `✅ Guardado (Revisión ${out.revision}). El móvil lo aplicará al abrirse.`;
+        document.getElementById(isApp ? 'appMeta' : 'midiaMeta').textContent = `Revisión: ${out.revision} · Última actualización: ${out.updatedAt}`;
+      } catch (e) {
+        msgEl.className = 'status-err';
+        msgEl.textContent = '❌ JSON inválido o error al guardar: ' + e.message;
+      }
+    }
+
+    async function refreshWahaStatus() {
+      const res = await api('/admin/api/waha/status');
+      const data = await res.json();
+      document.getElementById('wahaStatus').textContent = `Estado de WAHA: ${data.status}`;
+    }
+
+    async function loadWahaQr() {
+      const res = await fetch('/admin/api/waha/qr', { headers: { 'X-Admin-Password': adminPassword } });
+      const img = document.getElementById('wahaQr');
+      if (!res.ok) {
+        document.getElementById('wahaStatus').textContent = 'QR no disponible (puede que ya esté vinculado o WAHA iniciando).';
+        img.classList.add('hidden');
+        return;
+      }
+      const blob = await res.blob();
+      img.src = URL.createObjectURL(blob);
+      img.classList.remove('hidden');
+    }
+
+    async function saveWaSettings() {
+      const allowGroups = document.getElementById('waAllowGroups').checked;
+      const allowedChatIds = document.getElementById('waAllowedIds').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const res = await api('/admin/api/whatsapp/settings', { method: 'PUT', body: JSON.stringify({ allowGroups, allowedChatIds }) });
+      const msgEl = document.getElementById('waMsg');
+      if (res.ok) {
+        msgEl.className = 'status-ok';
+        msgEl.textContent = '✅ Filtro de WhatsApp guardado.';
+      } else {
+        msgEl.className = 'status-err';
+        msgEl.textContent = '❌ Error guardando filtro.';
+      }
+    }
+  </script>
+</body>
+</html>

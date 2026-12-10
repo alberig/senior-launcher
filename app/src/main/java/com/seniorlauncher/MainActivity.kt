@@ -185,19 +185,28 @@ class MainActivity : ComponentActivity() {
                                     ttsHelper.shutdown()
                                 }
                             }
-                            val whatsAppViewModel: com.seniorlauncher.ui.whatsapp.WhatsAppViewModel = viewModel(
-                                factory = com.seniorlauncher.ui.whatsapp.WhatsAppViewModel.Factory(
-                                    app.whatsAppRepository,
-                                    app.contactRepository,
-                                    app.dataStore,
-                                    ttsHelper,
-                                    speechHelper
+                            if (config.useHomelabWhatsAppBridge && config.portalBaseUrl.isNotBlank()) {
+                                com.seniorlauncher.ui.whatsapp.HomelabWhatsAppScreen(
+                                    portalBaseUrl = config.portalBaseUrl,
+                                    portalApiKey = config.portalApiKey,
+                                    ttsHelper = ttsHelper,
+                                    onBack = { navigateToRoute(LauncherRoute.HOME) }
                                 )
-                            )
-                            com.seniorlauncher.ui.whatsapp.WhatsAppSimpleScreen(
-                                viewModel = whatsAppViewModel,
-                                onBack = { navigateToRoute(LauncherRoute.HOME) }
-                            )
+                            } else {
+                                val whatsAppViewModel: com.seniorlauncher.ui.whatsapp.WhatsAppViewModel = viewModel(
+                                    factory = com.seniorlauncher.ui.whatsapp.WhatsAppViewModel.Factory(
+                                        app.whatsAppRepository,
+                                        app.contactRepository,
+                                        app.dataStore,
+                                        ttsHelper,
+                                        speechHelper
+                                    )
+                                )
+                                com.seniorlauncher.ui.whatsapp.WhatsAppSimpleScreen(
+                                    viewModel = whatsAppViewModel,
+                                    onBack = { navigateToRoute(LauncherRoute.HOME) }
+                                )
+                            }
                         }
 
                         LauncherRoute.SOS -> {

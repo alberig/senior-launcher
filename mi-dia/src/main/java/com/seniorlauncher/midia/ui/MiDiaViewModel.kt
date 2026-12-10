@@ -20,6 +20,7 @@ import com.seniorlauncher.midia.domain.DailyProverbProvider
 import com.seniorlauncher.midia.domain.GrandchildCalendarService
 import com.seniorlauncher.midia.domain.ImmichRepository
 import com.seniorlauncher.midia.domain.MedicationEngine
+import com.seniorlauncher.midia.domain.MiDiaRemoteConfigClient
 import com.seniorlauncher.midia.domain.MiDiaUpdateManager
 import com.seniorlauncher.midia.domain.NewsRssService
 import com.seniorlauncher.midia.domain.SeasonAndPeriodEngine
@@ -148,6 +149,15 @@ class MiDiaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun refreshAllRemote(cfg: MiDiaConfig) {
+        // Sincronización silenciosa con el Portal Remoto del Cuidador (si está configurado)
+        val syncedCfg = MiDiaRemoteConfigClient.fetchRemoteConfigIfNewer(cfg)
+        val effectiveCfg = if (syncedCfg != null) {
+            configStore.saveConfig(syncedCfg)
+            syncedCfg
+        } else {
+            cfg
+        }
+        val activeCfg = effectiveCfg
         _uiState.value = _uiState.value.copy(isLoading = true, newsLoading = true)
         viewModelScope.launch {
             val memoriesDeferred = async { ImmichRepository.fetchDailyMemories(cfg) }

@@ -1196,6 +1196,56 @@ fun CaregiverSettingsScreen(
             }
         }
 
+        // 8c. Portal Remoto del Cuidador (Homelab)
+        item {
+            var portalSyncMsg by remember { mutableStateOf<String?>(null) }
+            SettingsCard("🌐 Portal Remoto del Cuidador (Homelab)") {
+                Text(
+                    text = "Conecta Mi Día a tu servidor Homelab para editar medicación, notas y ajustes desde el navegador sin tocar el móvil.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
+                OutlinedTextField(
+                    value = draft.portalBaseUrl,
+                    onValueChange = { draft = draft.copy(portalBaseUrl = it) },
+                    label = { Text("URL del Portal (ej: https://portal.patunet.eu)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = draft.portalApiKey,
+                    onValueChange = { draft = draft.copy(portalApiKey = it) },
+                    label = { Text("API Key del Portal (X-API-Key)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Text(
+                    text = "Revisión remota aplicada: #${draft.portalConfigRevision}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val ok = com.seniorlauncher.midia.domain.MiDiaRemoteConfigClient.reportCurrentConfig(draft)
+                            portalSyncMsg = if (ok) {
+                                "✅ Configuración subida al Portal del Cuidador."
+                            } else {
+                                "❌ No se pudo conectar con el Portal. Revisa URL y API Key."
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Subir configuración actual al Portal")
+                }
+                portalSyncMsg?.let { msg ->
+                    Text(text = msg, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
         // 8. Exportar / Importar JSON (comodísimo para configurar sin teclear en el móvil)
         item {
             SettingsCard("📋 Copiar o pegar configuración completa (JSON)") {

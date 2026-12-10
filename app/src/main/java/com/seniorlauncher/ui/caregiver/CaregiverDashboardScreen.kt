@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -402,6 +403,79 @@ fun CaregiverDashboardScreen(
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = 72.dp
                 )
+
+                // Portal Remoto del Cuidador y Puente WhatsApp (Homelab)
+                Text(
+                    text = "Portal Remoto y Puente WhatsApp (Homelab)",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = extraColors.accentText,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+
+                val portalScope = rememberCoroutineScope()
+                val appInstance = remember { context.applicationContext as com.seniorlauncher.SeniorLauncherApp }
+                val launcherCfg by appInstance.dataStore.configFlow.collectAsStateWithLifecycle(
+                    initialValue = com.seniorlauncher.data.model.LauncherConfig()
+                )
+                var portalUrlInput by remember(launcherCfg.portalBaseUrl) { mutableStateOf(launcherCfg.portalBaseUrl) }
+                var portalKeyInput by remember(launcherCfg.portalApiKey) { mutableStateOf(launcherCfg.portalApiKey) }
+                var useWaBridge by remember(launcherCfg.useHomelabWhatsAppBridge) { mutableStateOf(launcherCfg.useHomelabWhatsAppBridge) }
+                var portalFeedback by remember { mutableStateOf<String?>(null) }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = portalUrlInput,
+                            onValueChange = { portalUrlInput = it },
+                            label = { Text("URL del Portal (ej: https://portal.patunet.eu)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        androidx.compose.material3.OutlinedTextField(
+                            value = portalKeyInput,
+                            onValueChange = { portalKeyInput = it },
+                            label = { Text("API Key del Portal (X-API-Key)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Usar Puente WhatsApp del Homelab (bloquea WhatsApp oficial)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            androidx.compose.material3.Switch(
+                                checked = useWaBridge,
+                                onCheckedChange = { useWaBridge = it }
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                portalScope.launch {
+                                    appInstance.dataStore.savePortalSettings(portalUrlInput, portalKeyInput, useWaBridge)
+                                    portalFeedback = "✅ Ajustes del Portal guardados."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Guardar conexión del Portal")
+                        }
+                        portalFeedback?.let { fb ->
+                            Text(text = fb, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
 
                 // Actualizaciones OTA remotas
                 Text(

@@ -1,0 +1,41 @@
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: senior-waha
+    restart: unless-stopped
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=WEBJS
+      - WAHA_API_KEY=${WAHA_API_KEY:-cambia-esta-clave-waha}
+      - WHATSAPP_HOOK_URL=http://caregiver-portal:8090/webhook/waha
+      - WHATSAPP_HOOK_EVENTS=message,session.status
+    volumes:
+      - ./data/waha:/app/.sessions
+    networks:
+      - senior-net
+
+  caregiver-portal:
+    build: .
+    container_name: senior-caregiver-portal
+    restart: unless-stopped
+    ports:
+      - "${PORTAL_PORT:-8090}:8090"
+    environment:
+      - PORT=8090
+      - DATA_DIR=/data
+      - PORTAL_API_KEY=${PORTAL_API_KEY:-cambia-esta-api-key-movil}
+      - PORTAL_ADMIN_PASSWORD=${PORTAL_ADMIN_PASSWORD:-cambia-esta-password-cuidador}
+      - WAHA_BASE_URL=http://waha:3000
+      - WAHA_API_KEY=${WAHA_API_KEY:-cambia-esta-clave-waha}
+      - WAHA_SESSION=default
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ./data/portal:/data
+    depends_on:
+      - waha
+    networks:
+      - senior-net
+
+networks:
+  senior-net:
+    driver: bridge

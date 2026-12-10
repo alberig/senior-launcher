@@ -135,7 +135,11 @@ data class MiDiaConfig(
     val medications: List<MedicationItem> = defaultMedications(),
     // Marco de fotos al cargar
     val autoPhotoFrameOnCharge: Boolean = true,
-    val photoFrameIntervalSeconds: Int = 15
+    val photoFrameIntervalSeconds: Int = 15,
+    // Portal Remoto del Cuidador (Homelab)
+    val portalBaseUrl: String = "",
+    val portalApiKey: String = "",
+    val portalConfigRevision: Long = 0L
 )
 
 fun defaultRadioStations(): List<RadioStation> = listOf(

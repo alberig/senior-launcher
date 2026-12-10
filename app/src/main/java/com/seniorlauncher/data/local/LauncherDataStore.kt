@@ -56,6 +56,10 @@ class LauncherDataStore(private val context: Context) {
         val CAREGIVER_SMS_REPORT_ENABLED = booleanPreferencesKey("caregiver_sms_report_enabled")
         val CAREGIVER_SMS_TARGET_PHONE = stringPreferencesKey("caregiver_sms_target_phone")
         val LAST_CAREGIVER_REPORT_EPOCH_DAY = longPreferencesKey("last_caregiver_report_epoch_day")
+        val PORTAL_BASE_URL = stringPreferencesKey("portal_base_url")
+        val PORTAL_API_KEY = stringPreferencesKey("portal_api_key")
+        val PORTAL_CONFIG_REVISION = longPreferencesKey("portal_config_revision")
+        val USE_HOMELAB_WHATSAPP_BRIDGE = booleanPreferencesKey("use_homelab_whatsapp_bridge")
     }
 
     /** Flujo reactivo con la configuración general del launcher. */
@@ -90,8 +94,26 @@ class LauncherDataStore(private val context: Context) {
             customInCallUiEnabled = prefs[Keys.CUSTOM_IN_CALL_UI_ENABLED] ?: true,
             caregiverSmsReportEnabled = prefs[Keys.CAREGIVER_SMS_REPORT_ENABLED] ?: true,
             caregiverSmsTargetPhone = prefs[Keys.CAREGIVER_SMS_TARGET_PHONE].orEmpty(),
-            lastCaregiverReportEpochDay = prefs[Keys.LAST_CAREGIVER_REPORT_EPOCH_DAY] ?: 0L
+            lastCaregiverReportEpochDay = prefs[Keys.LAST_CAREGIVER_REPORT_EPOCH_DAY] ?: 0L,
+            portalBaseUrl = prefs[Keys.PORTAL_BASE_URL].orEmpty(),
+            portalApiKey = prefs[Keys.PORTAL_API_KEY].orEmpty(),
+            portalConfigRevision = prefs[Keys.PORTAL_CONFIG_REVISION] ?: 0L,
+            useHomelabWhatsAppBridge = prefs[Keys.USE_HOMELAB_WHATSAPP_BRIDGE] ?: false
         )
+    }
+
+    suspend fun savePortalSettings(baseUrl: String, apiKey: String, useBridge: Boolean) {
+        context.launcherDataStore.edit { prefs ->
+            prefs[Keys.PORTAL_BASE_URL] = baseUrl.trim()
+            prefs[Keys.PORTAL_API_KEY] = apiKey.trim()
+            prefs[Keys.USE_HOMELAB_WHATSAPP_BRIDGE] = useBridge
+        }
+    }
+
+    suspend fun setPortalConfigRevision(revision: Long) {
+        context.launcherDataStore.edit { prefs ->
+            prefs[Keys.PORTAL_CONFIG_REVISION] = revision
+        }
     }
 
     /** Flujo reactivo con la lista de contactos favoritos. */

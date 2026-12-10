@@ -28,5 +28,9 @@ data class LauncherConfig(
     val customInCallUiEnabled: Boolean = true,
     val caregiverSmsReportEnabled: Boolean = true,
     val caregiverSmsTargetPhone: String = "",
-    val lastCaregiverReportEpochDay: Long = 0L
+    val lastCaregiverReportEpochDay: Long = 0L,
+    val portalBaseUrl: String = "",
+    val portalApiKey: String = "",
+    val portalConfigRevision: Long = 0L,
+    val useHomelabWhatsAppBridge: Boolean = false
 )
