@@ -261,6 +261,12 @@
           </div>
         </div>
 
+        <div class="subcard">
+          <h4>👥 Contactos favoritos</h4>
+          <div id="contactsList"></div>
+          <button class="secondary" type="button" style="margin-top:8px;" onclick="addContactRow()">+ Añadir contacto</button>
+        </div>
+
         <button class="primary" onclick="saveAppForm()">Guardar y enviar a Inicio Fácil</button>
         <p id="appMsg"></p>
       </section>
@@ -766,6 +772,7 @@
       document.getElementById('app_allowGroupReplyByVoice').checked = Boolean(appCfg.allowGroupReplyByVoice);
       const vis = Array.isArray(appCfg.visibleButtons) ? appCfg.visibleButtons : HOME_BUTTONS;
       HOME_BUTTONS.forEach(b => { document.getElementById('btn_' + b).checked = vis.includes(b); });
+      renderContacts(Array.isArray(appCfg.contacts) ? appCfg.contacts : []);
 
       // Mi Día
       const md = data.miDiaConfig.config || {};
@@ -815,6 +822,36 @@
       document.getElementById('waAllowedIds').value = (data.whatsappSettings.allowedChatIds || []).join('\n');
     }
 
+    function renderContacts(list) {
+      const box = document.getElementById('contactsList');
+      if (!box) return;
+      box.innerHTML = '';
+      list.forEach((c) => addContactRow(c));
+    }
+
+    function addContactRow(c = {}) {
+      const box = document.getElementById('contactsList');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = 'row contact-row';
+      row.style.marginBottom = '8px';
+      row.innerHTML = `
+        <input type="text" class="c-name" placeholder="Nombre (ej. Hijo)" value="${(c.name || '').replace(/"/g, '&quot;')}" style="flex:1; min-width:140px;" />
+        <input type="text" class="c-phone" placeholder="Teléfono (ej. +34 600 000 000)" value="${(c.phoneNumber || '').replace(/"/g, '&quot;')}" style="flex:1; min-width:160px;" />
+        <button class="danger" type="button" onclick="this.parentElement.remove()">🗑️</button>
+      `;
+      box.appendChild(row);
+    }
+
+    function collectContacts() {
+      return Array.from(document.querySelectorAll('#contactsList .contact-row')).map((row, idx) => ({
+        id: `contact_${idx + 1}`,
+        name: row.querySelector('.c-name').value.trim(),
+        phoneNumber: row.querySelector('.c-phone').value.trim(),
+        isFavorite: true
+      })).filter(c => c.name && c.phoneNumber);
+    }
+
     async function saveAppForm() {
       const options = {
         emergencyNumber: document.getElementById('app_emergencyNumber').value,
@@ -825,7 +862,8 @@
         simpleWhatsAppEnabled: document.getElementById('app_simpleWhatsAppEnabled').checked,
         useHomelabWhatsAppBridge: document.getElementById('app_useHomelabWhatsAppBridge').checked,
         allowGroupReplyByVoice: document.getElementById('app_allowGroupReplyByVoice').checked,
-        visibleButtons: HOME_BUTTONS.filter(b => document.getElementById('btn_' + b).checked)
+        visibleButtons: HOME_BUTTONS.filter(b => document.getElementById('btn_' + b).checked),
+        contacts: collectContacts()
       };
       const res = await api(`/admin/api/config/app?deviceId=${encodeURIComponent(activeDeviceId)}`, { method: 'PUT', body: JSON.stringify({ deviceId: activeDeviceId, config: options }) });
       const out = await res.json();

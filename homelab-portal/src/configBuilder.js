@@ -59,7 +59,18 @@ function buildAppConfig(options = {}, existing = {}) {
     customInCallUiEnabled: toBool(options.customInCallUiEnabled, base.customInCallUiEnabled ?? true),
     caregiverSmsReportEnabled: toBool(options.caregiverSmsReportEnabled, base.caregiverSmsReportEnabled ?? true),
     caregiverSmsTargetPhone: toPhone(options.caregiverSmsTargetPhone, base.caregiverSmsTargetPhone || ''),
-    useHomelabWhatsAppBridge: toBool(options.useHomelabWhatsAppBridge, Boolean(base.useHomelabWhatsAppBridge))
+    useHomelabWhatsAppBridge: toBool(options.useHomelabWhatsAppBridge, Boolean(base.useHomelabWhatsAppBridge)),
+    contacts: Array.isArray(options.contacts)
+      ? options.contacts
+          .filter((c) => c && toStr(c.name) && toPhone(c.phoneNumber))
+          .map((c, idx) => ({
+            id: toStr(c.id, `contact_${idx + 1}`),
+            name: toStr(c.name),
+            phoneNumber: toPhone(c.phoneNumber),
+            isFavorite: true,
+            isEmergencyContact: Boolean(c.isEmergencyContact)
+          }))
+      : (Array.isArray(base.contacts) ? base.contacts : [])
   };
 }
 
