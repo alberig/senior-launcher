@@ -87,9 +87,7 @@ object PermissionDefinitions {
             description = "Permite llamar a familiares con un toque y contestar llamadas.",
             permissionType = PermissionType.RUNTIME,
             runtimePermissions = listOf(
-                Manifest.permission.CALL_PHONE,
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.ANSWER_PHONE_CALLS
+                Manifest.permission.CALL_PHONE
             )
         ),
         PermissionItem(

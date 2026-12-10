@@ -123,7 +123,7 @@ object RemotePortalClient {
     ): RemoteAppConfigEnvelope? = withContext(Dispatchers.IO) {
         val cleanBase = baseUrl.trim().trimEnd('/')
         val cleanKey = apiKey.trim()
-        if (cleanBase.isEmpty() || cleanKey.isEmpty()) return@withContext null
+        if (!cleanBase.startsWith("https://") || cleanKey.isEmpty()) return@withContext null
         val body = httpGet("$cleanBase/api/v1/config/app", cleanKey) ?: return@withContext null
         parseConfigEnvelopeIfNewer(body, localRevision)
     }
@@ -135,7 +135,7 @@ object RemotePortalClient {
     ): Boolean = withContext(Dispatchers.IO) {
         val cleanBase = baseUrl.trim().trimEnd('/')
         val cleanKey = apiKey.trim()
-        if (cleanBase.isEmpty() || cleanKey.isEmpty()) return@withContext false
+        if (!cleanBase.startsWith("https://") || cleanKey.isEmpty()) return@withContext false
         httpPostJson("$cleanBase/api/v1/config/app/report", cleanKey, """{"config":$configJson}""")
     }
 
@@ -143,7 +143,7 @@ object RemotePortalClient {
         withContext(Dispatchers.IO) {
             val cleanBase = baseUrl.trim().trimEnd('/')
             val cleanKey = apiKey.trim()
-            if (cleanBase.isEmpty() || cleanKey.isEmpty()) return@withContext emptyList()
+            if (!cleanBase.startsWith("https://") || cleanKey.isEmpty()) return@withContext emptyList()
             val body = httpGet("$cleanBase/api/v1/whatsapp/chats", cleanKey) ?: return@withContext emptyList()
             parseWhatsAppChats(body)
         }

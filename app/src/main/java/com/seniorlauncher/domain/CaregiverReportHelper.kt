@@ -24,16 +24,21 @@ class CaregiverReportReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null) return
         val appContext = context.applicationContext as? SeniorLauncherApp ?: return
+        val pendingResult = goAsync()
 
         CoroutineScope(Dispatchers.IO).launch {
-            CaregiverReportHelper.checkAndSendScheduledReport(appContext)
+            try {
+                CaregiverReportHelper.checkAndSendScheduledReport(appContext)
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 }
 
 object CaregiverReportHelper {
 
-    private const val ACTION_CHECK_REPORT = "com.seniorlauncher.action.CHECK_CAREGIVER_REPORT"
+    private const val ACTION_CHECK_REPORT = "com.seniorlauncher.ACTION_CAREGIVER_WEEKLY_REPORT"
     private const val REPORT_REQUEST_CODE = 9981
 
     /**
