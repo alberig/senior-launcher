@@ -109,7 +109,7 @@ fun HomelabWhatsAppScreen(
         }
         ttsHelper.stop()
         scope.launch {
-            withContext(Dispatchers.IO) {
+            val started = withContext(Dispatchers.IO) {
                 runCatching {
                     mediaPlayer.reset()
                     mediaPlayer.setDataSource(
@@ -119,10 +119,15 @@ fun HomelabWhatsAppScreen(
                     )
                     mediaPlayer.prepare()
                     mediaPlayer.start()
-                }
+                    true
+                }.getOrDefault(false)
             }
-            playingAudioId = msg.id
-            mediaPlayer.setOnCompletionListener { playingAudioId = null }
+            if (started) {
+                playingAudioId = msg.id
+                mediaPlayer.setOnCompletionListener { playingAudioId = null }
+            } else {
+                playingAudioId = null
+            }
         }
     }
 
@@ -212,6 +217,19 @@ fun HomelabWhatsAppScreen(
                     style = MaterialTheme.typography.headlineMedium
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+                if (!isLoading && messages.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = "Ahora mismo no se ven los mensajes. Prueba un poco más tarde.",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(20.dp)
+                        )
+                    }
+                } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
@@ -278,6 +296,7 @@ fun HomelabWhatsAppScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

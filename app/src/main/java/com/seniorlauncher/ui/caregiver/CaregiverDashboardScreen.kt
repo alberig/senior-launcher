@@ -465,7 +465,7 @@ fun CaregiverDashboardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Usar Puente WhatsApp del Homelab (bloquea WhatsApp oficial)",
+                                text = "Usar Puente WhatsApp del Homelab (WhatsApp oficial sigue recibiendo videollamadas)",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
                             )

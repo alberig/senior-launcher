@@ -363,16 +363,27 @@ class SeniorNotificationListener : NotificationListenerService() {
             if (svc != null) {
                 val active = runCatching { svc.activeNotifications }.getOrNull() ?: emptyArray()
 
-                // Buscar notificación objetivo
+                // Nunca cancelar notificaciones de llamadas/videollamadas entrantes o en curso (3.3c)
+                fun isProtectedCallNotification(sbn: StatusBarNotification): Boolean {
+                    val notif = sbn.notification ?: return false
+                    if (notif.category == Notification.CATEGORY_CALL) return true
+                    if ((notif.flags and Notification.FLAG_ONGOING_EVENT) != 0) return true
+                    if (notif.fullScreenIntent != null) return true
+                    return WhatsAppNotificationHelper.isIncomingCallNotification(sbn)
+                }
+
+                // Buscar notificación objetivo (excluyendo llamadas/videollamadas)
                 val targetSbn = active.firstOrNull { sbn ->
+                    if (sbn.packageName !in WHATSAPP_PACKAGES) return@firstOrNull false
+                    if (isProtectedCallNotification(sbn)) return@firstOrNull false
                     val sbnKey = sbn.key
                     val matchesKey = key != null && (sbnKey == key || sbnKey.trim() == key.trim())
                     val matchesSender = if (!senderName.isNullOrBlank()) {
                         val title = sbn.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-                        title.contains(senderName, ignoreCase = true) || senderName.contains(title, ignoreCase = true)
+                        title.isNotBlank() && (title.contains(senderName, ignoreCase = true) || senderName.contains(title, ignoreCase = true))
                     } else false
 
-                    sbn.packageName in WHATSAPP_PACKAGES && (matchesKey || matchesSender)
+                    matchesKey || matchesSender
                 }
 
                 if (targetSbn != null) {
@@ -412,11 +423,11 @@ class SeniorNotificationListener : NotificationListenerService() {
                     sbn.packageName in WHATSAPP_PACKAGES && !isSummary && !isOngoing && !isDismissed
                 }
 
-                // Si ya no quedan notificaciones individuales, cancelar cualquier notificación resumen (FLAG_GROUP_SUMMARY o tag=null)
+                // Si ya no quedan notificaciones individuales, cancelar solo resúmenes reales (jamás llamadas)
                 if (remainingIndividualWhatsApp.isEmpty()) {
                     for (sbn in remainingActive) {
-                        if (sbn.packageName in WHATSAPP_PACKAGES) {
-                            val isSummary = (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 || sbn.tag == null
+                        if (sbn.packageName in WHATSAPP_PACKAGES && !isProtectedCallNotification(sbn)) {
+                            val isSummary = (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
                             if (isSummary) {
                                 dismissedKeys.add(sbn.key)
                                 dismissedKeys.add(sbn.key.trim())

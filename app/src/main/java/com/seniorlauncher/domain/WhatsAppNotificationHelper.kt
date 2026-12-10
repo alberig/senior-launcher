@@ -87,19 +87,28 @@ object WhatsAppNotificationHelper {
         // O tienen un fullScreenIntent (pantalla de timbrado)
         if (notification.fullScreenIntent != null) return true
 
-        // O en las acciones tienen responder / rechazar llamadas (típico de llamadas VoIP)
+        // O en las acciones tienen contestar / rechazar llamadas (excluyendo RemoteInput "Responder" de mensajes de chat)
         val actions = notification.actions
         if (actions != null && actions.isNotEmpty()) {
             val hasCallAction = actions.any { action ->
-                val title = action.title?.toString()?.lowercase().orEmpty()
-                title.contains("responder") || title.contains("rechazar") ||
-                        title.contains("answer") || title.contains("decline") ||
-                        title.contains("contestar") || title.contains("colgar")
+                val title = action.title?.toString().orEmpty()
+                val hasRemoteInput = !action.remoteInputs.isNullOrEmpty()
+                isCallActionTitle(title, hasRemoteInput)
             }
             if (hasCallAction) return true
         }
 
         return false
+    }
+
+    internal fun isCallActionTitle(rawTitle: String, hasRemoteInput: Boolean): Boolean {
+        if (hasRemoteInput) return false
+        val title = rawTitle.lowercase().trim()
+        return title.contains("contestar") ||
+            title.contains("rechazar") ||
+            title.contains("colgar") ||
+            title.contains("answer") ||
+            title.contains("decline")
     }
 
     /**

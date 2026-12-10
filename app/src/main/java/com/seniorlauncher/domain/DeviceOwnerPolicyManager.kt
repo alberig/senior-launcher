@@ -17,7 +17,6 @@ import java.io.File
 object DeviceOwnerPolicyManager {
 
     private const val TAG = "DeviceOwnerPolicy"
-    private const val OFFICIAL_WHATSAPP_PACKAGE = "com.whatsapp"
 
     fun isDeviceOwner(context: Context): Boolean {
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
@@ -54,21 +53,6 @@ object DeviceOwnerPolicyManager {
             true
         }.getOrElse { e ->
             Log.w(TAG, "No se pudo aplicar SystemUpdatePolicy: ${e.javaClass.simpleName}")
-            false
-        }
-    }
-
-    /**
-     * Oculta o muestra el WhatsApp oficial en el teléfono cuando el cuidador activa el puente Homelab.
-     */
-    fun setOfficialWhatsAppHidden(context: Context, hidden: Boolean): Boolean {
-        if (!isDeviceOwner(context)) return false
-        return runCatching {
-            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val admin = SeniorDeviceAdminReceiver.componentName(context)
-            dpm.setApplicationHidden(admin, OFFICIAL_WHATSAPP_PACKAGE, hidden)
-        }.getOrElse { e ->
-            Log.w(TAG, "No se pudo cambiar visibilidad de WhatsApp: ${e.javaClass.simpleName}")
             false
         }
     }
