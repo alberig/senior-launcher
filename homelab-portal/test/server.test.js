@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -7,9 +8,9 @@ const { PortalStore } = require('../src/store');
 const { createApp } = require('../src/server');
 const { buildAppConfig, buildMiDiaConfig, importPhoneJson } = require('../src/configBuilder');
 
-const STRONG_API_KEY = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
-const STRONG_ADMIN_PASS = 'z9y8x7w6v5u4t3s2r1q0p9o8n7m6';
-const STRONG_WAHA_KEY = 'w1a2h3a4k5e6y7s8e9c0r1e2t3k4e5y6';
+const STRONG_API_KEY = crypto.randomBytes(16).toString('hex');
+const STRONG_ADMIN_PASS = crypto.randomBytes(16).toString('hex');
+const STRONG_WAHA_KEY = crypto.randomBytes(16).toString('hex');
 
 test('PortalStore incrementa revisión al guardar config y bloquea grupos por defecto', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-test-'));
