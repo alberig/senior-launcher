@@ -384,6 +384,22 @@ function createApp(options = {}) {
     res.json(store.cloneDeviceConfig(req.params.sourceId, req.params.targetId));
   });
 
+  app.get('/admin/api/devices/:deviceId/backups', requireAdminAuth, (req, res) => {
+    res.json({ backups: store.listBackups(req.params.deviceId) });
+  });
+
+  app.post('/admin/api/devices/:deviceId/backups', requireAdminAuth, (req, res) => {
+    const snap = store.createManualBackup(req.params.deviceId);
+    if (!snap) return res.status(500).json({ error: 'backup_failed' });
+    res.json({ ok: true, backup: { id: snap.id, createdAt: snap.createdAt, reason: snap.reason } });
+  });
+
+  app.post('/admin/api/devices/:deviceId/backups/:backupId/restore', requireAdminAuth, (req, res) => {
+    const restored = store.restoreBackup(req.params.deviceId, req.params.backupId);
+    if (!restored) return res.status(404).json({ error: 'backup_not_found' });
+    res.json({ ok: true, ...restored });
+  });
+
   app.put('/admin/api/config/app', requireAdminAuth, (req, res) => {
     const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
     const rawOptions = req.body && req.body.config ? req.body.config : req.body;

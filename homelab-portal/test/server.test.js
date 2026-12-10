@@ -159,6 +159,25 @@ test('3.1b + webhook + rate limit: rechaza ?apiKey=, protege /webhook/waha y lim
   }
 });
 
+test('Backup automático y restauración de versiones en PortalStore', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-backup-'));
+  const store = new PortalStore(tmpDir);
+  store.saveConfig('app', { darkTheme: false, simpleWhatsAppEnabled: true }, true, 'mama');
+  const backups1 = store.listBackups('mama');
+  assert.ok(backups1.length >= 1);
+  const firstBackupId = backups1[0].id;
+
+  // Sobrescribimos con otra configuración
+  store.saveConfig('app', { darkTheme: true, simpleWhatsAppEnabled: false }, true, 'mama');
+  assert.equal(store.getConfig('app', 'mama').config.darkTheme, true);
+
+  // Restauramos el primer backup
+  const restored = store.restoreBackup('mama', firstBackupId);
+  assert.ok(restored);
+  assert.equal(store.getConfig('app', 'mama').config.darkTheme, false);
+  assert.equal(store.getConfig('app', 'mama').config.simpleWhatsAppEnabled, true);
+});
+
 test('3.2: configBuilder protege emergencyNumber frente a sobrescritura remota directa', () => {
   const appJson = buildAppConfig(
     { emergencyNumber: '666000111', visibleButtons: ['CALL', 'MESSAGES', 'INVALID'] },
@@ -225,4 +244,23 @@ test('API Key generada/rotada por dispositivo y telemetría de batería/red en h
   } finally {
     srv.close();
   }
+});
+
+test('Backup automático y restauración de versiones en PortalStore', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'senior-portal-backup-'));
+  const store = new PortalStore(tmpDir);
+  store.saveConfig('app', { darkTheme: false, simpleWhatsAppEnabled: true }, true, 'mama');
+  const backups1 = store.listBackups('mama');
+  assert.ok(backups1.length >= 1);
+  const firstBackupId = backups1[0].id;
+
+  // Sobrescribimos con otra configuración
+  store.saveConfig('app', { darkTheme: true, simpleWhatsAppEnabled: false }, true, 'mama');
+  assert.equal(store.getConfig('app', 'mama').config.darkTheme, true);
+
+  // Restauramos el primer backup
+  const restored = store.restoreBackup('mama', firstBackupId);
+  assert.ok(restored);
+  assert.equal(store.getConfig('app', 'mama').config.darkTheme, false);
+  assert.equal(store.getConfig('app', 'mama').config.simpleWhatsAppEnabled, true);
 });

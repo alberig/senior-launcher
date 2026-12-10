@@ -154,7 +154,94 @@ class PortalStore {
       dev.miDiaConfig = updated;
     }
     this._save();
+    this._createBackup(dev.id, `save-${target}`);
     return updated;
+  }
+
+  _backupDir(deviceId) {
+    const safeId = String(deviceId || 'mama').replace(/[^a-zA-Z0-9_-]/g, '_');
+    return path.join(this.dataDir, 'backups', safeId);
+  }
+
+  _createBackup(deviceId, reason = 'auto') {
+    try {
+      const dev = this.ensureDevice(deviceId);
+      const dir = this._backupDir(dev.id);
+      fs.mkdirSync(dir, { recursive: true });
+      const ts = new Date().toISOString().replace(/[:.]/g, '-');
+      const id = `${ts}_${reason}`;
+      const snapshot = {
+        id,
+        deviceId: dev.id,
+        deviceName: dev.name,
+        createdAt: new Date().toISOString(),
+        reason,
+        appConfig: dev.appConfig,
+        miDiaConfig: dev.miDiaConfig
+      };
+      fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(snapshot, null, 2), 'utf8');
+      const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().reverse();
+      for (const old of files.slice(30)) {
+        try { fs.unlinkSync(path.join(dir, old)); } catch (_) {}
+      }
+      return snapshot;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  createManualBackup(deviceId) {
+    return this._createBackup(deviceId, 'manual');
+  }
+
+  listBackups(deviceId) {
+    const dir = this._backupDir(deviceId);
+    if (!fs.existsSync(dir)) return [];
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().reverse();
+    return files.map((f) => {
+      try {
+        const raw = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        return {
+          id: raw.id || f.replace(/\.json$/, ''),
+          createdAt: raw.createdAt || '',
+          reason: raw.reason || 'auto',
+          appRevision: raw.appConfig?.revision || 0,
+          miDiaRevision: raw.miDiaConfig?.revision || 0
+        };
+      } catch (_) {
+        return null;
+      }
+    }).filter(Boolean);
+  }
+
+  restoreBackup(deviceId, backupId) {
+    const safeBackupId = String(backupId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeBackupId) return null;
+    const filePath = path.join(this._backupDir(deviceId), `${safeBackupId}.json`);
+    if (!fs.existsSync(filePath)) return null;
+    const snapshot = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const dev = this.ensureDevice(deviceId);
+    this._createBackup(dev.id, 'pre-restore');
+    if (snapshot.appConfig && snapshot.appConfig.config) {
+      dev.appConfig = {
+        revision: (dev.appConfig?.revision || 0) + 1,
+        updatedAt: new Date().toISOString(),
+        config: snapshot.appConfig.config
+      };
+    }
+    if (snapshot.miDiaConfig && snapshot.miDiaConfig.config) {
+      dev.miDiaConfig = {
+        revision: (dev.miDiaConfig?.revision || 0) + 1,
+        updatedAt: new Date().toISOString(),
+        config: snapshot.miDiaConfig.config
+      };
+    }
+    this._save();
+    this._createBackup(dev.id, 'restored');
+    return {
+      appConfig: dev.appConfig,
+      miDiaConfig: dev.miDiaConfig
+    };
   }
 
   reportInitialConfigFromDevice(target, configObj, deviceId = 'mama', force = false) {

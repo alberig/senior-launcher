@@ -401,6 +401,15 @@
         <button class="primary" style="margin-top:10px;" onclick="saveWaSettings()">Guardar filtro de WhatsApp</button>
         <p id="waMsg"></p>
       </section>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <h3 style="margin:0;">💾 Backups de versiones</h3>
+          <button class="secondary" onclick="createBackupNow()">💾 Crear backup ahora</button>
+        </div>
+        <p id="backupStatus" class="muted" style="margin:0 0 10px 0;"></p>
+        <div id="backupsList"></div>
+      </div>
     </section>
   </main>
 
@@ -488,6 +497,59 @@
       if (ok) {
         document.getElementById('fleetView').classList.add('hidden');
         document.getElementById('deviceView').classList.remove('hidden');
+        loadBackups();
+      }
+    }
+
+    async function loadBackups() {
+      const box = document.getElementById('backupsList');
+      const status = document.getElementById('backupStatus');
+      if (!box) return;
+      try {
+        const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/backups`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = data.backups || [];
+        if (!list.length) {
+          box.innerHTML = '<p class="muted">Aún no hay backups guardados para este teléfono.</p>';
+          return;
+        }
+        box.innerHTML = list.slice(0, 12).map(b => `
+          <div class="row" style="justify-content:space-between; padding:8px 0; border-bottom:1px solid #263043;">
+            <div>
+              <strong>${new Date(b.createdAt).toLocaleString('es-ES')}</strong>
+              <span class="badge">${b.reason}</span>
+              <span class="muted">Inicio Fácil rev.${b.appRevision} · Mi Día rev.${b.miDiaRevision}</span>
+            </div>
+            <button class="secondary" onclick="restoreBackup('${b.id}')">↩️ Restaurar</button>
+          </div>
+        `).join('');
+      } catch (_) {
+        if (status) status.textContent = 'No se pudieron cargar los backups.';
+      }
+    }
+
+    async function createBackupNow() {
+      const status = document.getElementById('backupStatus');
+      const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/backups`, { method: 'POST' });
+      if (res.ok) {
+        if (status) status.textContent = '✅ Backup guardado.';
+        await loadBackups();
+      } else if (status) {
+        status.textContent = '❌ Error al crear backup.';
+      }
+    }
+
+    async function restoreBackup(backupId) {
+      if (!confirm('¿Restaurar esta versión de la configuración? Se guardará un backup previo automáticamente.')) return;
+      const status = document.getElementById('backupStatus');
+      const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/backups/${encodeURIComponent(backupId)}/restore`, { method: 'POST' });
+      if (res.ok) {
+        if (status) status.textContent = '✅ Configuración restaurada. El teléfono la aplicará al sincronizar.';
+        await loadOverview(activeDeviceId);
+        await loadBackups();
+      } else if (status) {
+        status.textContent = '❌ No se pudo restaurar el backup.';
       }
     }
 
