@@ -2,7 +2,7 @@ const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
 const { PortalStore } = require('./store');
-const { buildAppConfig, buildMiDiaConfig } = require('./configBuilder');
+const { buildAppConfig, buildMiDiaConfig, importPhoneJson } = require('./configBuilder');
 
 function createApp(options = {}) {
   const dataDir = options.dataDir || process.env.DATA_DIR || path.join(__dirname, '..', 'data', 'portal');
@@ -302,6 +302,19 @@ function createApp(options = {}) {
     const existing = store.getConfig('mi-dia', deviceId).config || {};
     const builtJson = buildMiDiaConfig(rawOptions, existing);
     res.json(store.saveConfig('mi-dia', builtJson, true, deviceId));
+  });
+
+  app.post('/admin/api/config/:target/import', requireAdminAuth, (req, res) => {
+    const target = req.params.target === 'app' ? 'app' : 'mi-dia';
+    const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
+    const rawJson = req.body && req.body.rawJson !== undefined ? req.body.rawJson : req.body;
+    try {
+      const existing = store.getConfig(target, deviceId).config || {};
+      const imported = importPhoneJson(target, rawJson, existing);
+      return res.json(store.saveConfig(target, imported, true, deviceId));
+    } catch (e) {
+      return res.status(400).json({ error: 'invalid_import_json', detail: e.message });
+    }
   });
 
   app.put('/admin/api/whatsapp/settings', requireAdminAuth, (req, res) => {

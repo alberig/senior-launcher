@@ -70,7 +70,14 @@
 
       <!-- TAB 1: INICIO FÁCIL (FORMULARIO VISUAL) -->
       <section id="tab-app" class="card">
-        <h3>Configuración de Inicio Fácil</h3>
+        <div class="row" style="justify-content:space-between;">
+          <h3 style="margin:0;">Configuración de Inicio Fácil</h3>
+          <div class="row">
+            <input id="appImportFile" type="file" accept=".json,application/json" class="hidden" onchange="importJsonFile('app', this)" />
+            <button class="secondary" onclick="document.getElementById('appImportFile').click()">📥 Subir JSON del móvil</button>
+            <button class="secondary" onclick="importJsonPrompt('app')">📋 Pegar JSON</button>
+          </div>
+        </div>
         <p id="appMeta" class="muted"></p>
 
         <div class="subcard">
@@ -117,7 +124,14 @@
 
       <!-- TAB 2: MI DÍA (FORMULARIO VISUAL) -->
       <section id="tab-midia" class="card hidden">
-        <h3>Configuración de Mi Día</h3>
+        <div class="row" style="justify-content:space-between;">
+          <h3 style="margin:0;">Configuración de Mi Día</h3>
+          <div class="row">
+            <input id="midiaImportFile" type="file" accept=".json,application/json" class="hidden" onchange="importJsonFile('mi-dia', this)" />
+            <button class="secondary" onclick="document.getElementById('midiaImportFile').click()">📥 Subir JSON del móvil</button>
+            <button class="secondary" onclick="importJsonPrompt('mi-dia')">📋 Pegar JSON</button>
+          </div>
+        </div>
         <p id="midiaMeta" class="muted"></p>
 
         <div class="subcard">
@@ -573,6 +587,41 @@
         el.className = 'status-err';
         el.textContent = '❌ Error al guardar configuración.';
       }
+    }
+
+    async function submitImportedJson(target, rawJson) {
+      const msgEl = document.getElementById(target === 'app' ? 'appMsg' : 'midiaMsg');
+      try {
+        const res = await api(`/admin/api/config/${target}/import?deviceId=${encodeURIComponent(activeDeviceId)}`, {
+          method: 'POST',
+          body: JSON.stringify({ deviceId: activeDeviceId, rawJson })
+        });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.detail || out.error || 'Error importando');
+        msgEl.className = 'status-ok';
+        msgEl.textContent = `✅ JSON importado en [${activeDeviceId}] (Revisión #${out.revision}). Opciones del formulario actualizadas.`;
+        await loadOverview(activeDeviceId);
+      } catch (e) {
+        msgEl.className = 'status-err';
+        msgEl.textContent = '❌ No se pudo importar el JSON: ' + e.message;
+      }
+    }
+
+    function importJsonFile(target, inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        submitImportedJson(target, String(reader.result || ''));
+        inputEl.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function importJsonPrompt(target) {
+      const pasted = prompt('Pega aquí el JSON exportado desde el teléfono (se aceptan versiones anteriores):');
+      if (!pasted || !pasted.trim()) return;
+      submitImportedJson(target, pasted.trim());
     }
 
     async function switchDevice(id) { activeDeviceId = id; await loadOverview(id); }

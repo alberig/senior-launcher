@@ -115,4 +115,32 @@ function buildMiDiaConfig(options = {}, existing = {}) {
   return result;
 }
 
-module.exports = { buildAppConfig, buildMiDiaConfig, ALL_HOME_BUTTONS };
+/**
+ * Importa un JSON exportado desde el teléfono (incluso de versiones anteriores).
+ * Acepta tanto objetos planos (MiDiaConfig / LauncherConfig) como backups envueltos
+ * ({ config: {...}, contacts: [...], allowedApps: [...] } de BackupRepository).
+ */
+function importPhoneJson(target, rawInput, existing = {}) {
+  let parsed = rawInput;
+  if (typeof rawInput === 'string') {
+    parsed = JSON.parse(rawInput);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('El JSON importado debe ser un objeto válido.');
+  }
+
+  // Si es un backup de Inicio Fácil con envoltura { config, contacts, allowedApps, ... }
+  const unwrapped =
+    parsed.config && typeof parsed.config === 'object' && !Array.isArray(parsed.config)
+      ? { ...parsed, ...parsed.config }
+      : parsed;
+
+  if (target === 'app') {
+    const mergedBase = { ...(existing || {}), ...unwrapped };
+    return buildAppConfig(unwrapped, mergedBase);
+  }
+  const mergedBase = { ...(existing || {}), ...unwrapped };
+  return buildMiDiaConfig(unwrapped, mergedBase);
+}
+
+module.exports = { buildAppConfig, buildMiDiaConfig, importPhoneJson, ALL_HOME_BUTTONS };

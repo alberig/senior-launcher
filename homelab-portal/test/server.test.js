@@ -119,3 +119,29 @@ test('configBuilder construye JSON válido para :app y :mi-dia desde opciones de
   assert.equal(miDiaJson.medications[0].name, 'Sintrom');
   assert.equal(miDiaJson.radioStations.length, 1);
 });
+
+test('importPhoneJson importa backups antiguos envueltos (:app) y planos (:mi-dia)', () => {
+  const { importPhoneJson } = require('../src/configBuilder');
+
+  // Backup antiguo de Inicio Fácil envuelto en { config, contacts }
+  const legacyAppBackup = JSON.stringify({
+    version: 1,
+    config: { darkTheme: true, emergencyNumber: '061' },
+    contacts: [{ id: 'c1', name: 'Hijo' }]
+  });
+  const importedApp = importPhoneJson('app', legacyAppBackup, {});
+  assert.equal(importedApp.darkTheme, true);
+  assert.equal(importedApp.emergencyNumber, '061');
+  assert.equal(importedApp.contacts.length, 1);
+
+  // JSON antiguo de Mi Día sin campos nuevos de portal ni medicación
+  const legacyMiDia = JSON.stringify({
+    seniorName: 'Abuela Isabel',
+    cityName: 'Sevilla',
+    immichBaseUrl: 'https://fotos.patunet.eu'
+  });
+  const importedMiDia = importPhoneJson('mi-dia', legacyMiDia, {});
+  assert.equal(importedMiDia.seniorName, 'Abuela Isabel');
+  assert.equal(importedMiDia.cityName, 'Sevilla');
+  assert.equal(importedMiDia.dailyMemoriesCount, 8);
+});
