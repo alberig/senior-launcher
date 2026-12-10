@@ -186,7 +186,10 @@
             <button class="secondary" onclick="backToFleet()">← Volver a teléfonos</button>
             <h2 id="devTitle" style="margin:0;">Teléfono</h2>
           </div>
-          <button class="secondary" onclick="checkDeviceStatus()">🔄 Actualizar</button>
+          <div class="row">
+            <button class="secondary" onclick="checkDeviceStatus()">🔄 Actualizar</button>
+            <button class="danger" onclick="deleteActiveDevice()">🗑️ Borrar teléfono</button>
+          </div>
         </div>
         <div id="deviceBadges" class="row" style="margin-bottom:10px;"></div>
         <p id="deviceTelemetry" class="muted" style="margin:0 0 12px 0;"></p>
@@ -557,6 +560,19 @@
       document.getElementById('deviceView').classList.add('hidden');
       document.getElementById('fleetView').classList.remove('hidden');
       loadFleet();
+    }
+
+    async function deleteActiveDevice() {
+      if (!confirm(`¿Seguro que quieres borrar el teléfono "${activeDeviceId}" del portal?`)) return;
+      const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}`, { method: 'DELETE' });
+      if (res.ok) {
+        backToFleet();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error === 'cannot_delete_last_device'
+          ? 'No se puede borrar el último teléfono del portal.'
+          : 'No se pudo borrar el teléfono.');
+      }
     }
 
     async function tryAutoLoginAuthentik() {

@@ -376,6 +376,14 @@ function createApp(options = {}) {
     res.json(store.ensureDevice(id, label));
   });
 
+  app.delete('/admin/api/devices/:deviceId', requireAdminAuth, (req, res) => {
+    const result = store.deleteDevice(req.params.deviceId);
+    if (!result.deleted) {
+      return res.status(400).json({ error: result.reason });
+    }
+    res.json({ ok: true, id: result.id });
+  });
+
   app.put('/admin/api/devices/:deviceId/policy', requireAdminAuth, (req, res) => {
     res.json(store.updateDevicePolicy(req.params.deviceId, req.body || {}));
   });

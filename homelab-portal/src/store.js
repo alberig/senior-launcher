@@ -244,6 +244,19 @@ class PortalStore {
     };
   }
 
+  deleteDevice(deviceId) {
+    const id = String(deviceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (!id || !this.state.devices[id]) {
+      return { deleted: false, reason: 'device_not_found' };
+    }
+    if (Object.keys(this.state.devices).length <= 1) {
+      return { deleted: false, reason: 'cannot_delete_last_device' };
+    }
+    delete this.state.devices[id];
+    this._save();
+    return { deleted: true, id };
+  }
+
   reportInitialConfigFromDevice(target, configObj, deviceId = 'mama', force = false) {
     const dev = this.ensureDevice(deviceId);
     const slot = this.getConfig(target, deviceId);
