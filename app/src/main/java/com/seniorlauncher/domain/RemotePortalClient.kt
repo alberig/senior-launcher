@@ -131,12 +131,14 @@ object RemotePortalClient {
     suspend fun reportCurrentAppConfig(
         baseUrl: String,
         apiKey: String,
-        configJson: String
+        configJson: String,
+        deviceId: String = "mama"
     ): Boolean = withContext(Dispatchers.IO) {
         val cleanBase = baseUrl.trim().trimEnd('/')
         val cleanKey = apiKey.trim()
+        val cleanDev = deviceId.trim().ifBlank { "mama" }
         if (!cleanBase.startsWith("https://") || cleanKey.isEmpty()) return@withContext false
-        httpPostJson("$cleanBase/api/v1/config/app/report", cleanKey, """{"config":$configJson}""")
+        httpPostJson("$cleanBase/api/v1/config/app/report", cleanKey, """{"config":$configJson}""", cleanDev)
     }
 
     suspend fun fetchWhatsAppChats(baseUrl: String, apiKey: String): List<HomelabWhatsAppChat> =
@@ -278,7 +280,11 @@ object RemotePortalClient {
                 os.write(jsonBody.toByteArray(Charsets.UTF_8))
                 os.flush()
             }
-            conn.responseCode in 200..299
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                Log.w(TAG, "HTTP $code en POST $urlStr")
+            }
+            code in 200..299
         } catch (e: Exception) {
             Log.w(TAG, "Error POST Portal Homelab: ${e.javaClass.simpleName}")
             false

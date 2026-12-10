@@ -480,12 +480,32 @@ fun CaregiverDashboardScreen(
                                         useBridge = useWaBridge,
                                         deviceId = portalDeviceIdInput
                                     )
+                                    val devId = portalDeviceIdInput.ifBlank { "mama" }
                                     val ok = com.seniorlauncher.domain.RemotePortalClient.sendDeviceHeartbeat(
                                         context = context,
                                         baseUrl = "https://cuidador.patunet.eu",
                                         apiKey = portalKeyInput,
-                                        deviceId = portalDeviceIdInput
+                                        deviceId = devId
                                     )
+                                    if (ok) {
+                                        val cfgJson = org.json.JSONObject().apply {
+                                            put("darkTheme", launcherCfg.darkTheme)
+                                            put("emergencyNumber", launcherCfg.emergencyNumber)
+                                            put("simpleWhatsAppEnabled", launcherCfg.simpleWhatsAppEnabled)
+                                            put("allowGroupReplyByVoice", launcherCfg.allowGroupReplyByVoice)
+                                            put("customInCallUiEnabled", launcherCfg.customInCallUiEnabled)
+                                            put("caregiverSmsReportEnabled", launcherCfg.caregiverSmsReportEnabled)
+                                            put("caregiverSmsTargetPhone", launcherCfg.caregiverSmsTargetPhone)
+                                            put("useHomelabWhatsAppBridge", useWaBridge)
+                                            put("visibleButtons", org.json.JSONArray(launcherCfg.visibleButtons.map { it.name }))
+                                        }.toString()
+                                        com.seniorlauncher.domain.RemotePortalClient.reportCurrentAppConfig(
+                                            baseUrl = "https://cuidador.patunet.eu",
+                                            apiKey = portalKeyInput,
+                                            configJson = cfgJson,
+                                            deviceId = devId
+                                        )
+                                    }
                                     portalFeedback = if (ok) {
                                         "✅ Guardado y conectado con el Portal (${portalDeviceIdInput.ifBlank { "mama" }}). Batería y estado enviados."
                                     } else {
