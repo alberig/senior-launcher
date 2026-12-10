@@ -225,11 +225,11 @@ private fun RecipientSmsStatusCard(
     statusItem: RecipientSmsStatus
 ) {
     val (statusLabel, statusColor, icon) = when (statusItem.status) {
-        SmsDeliveryStatus.PENDING -> Triple("Pendiente", Color(0xFFFFA000), Icons.Default.Schedule)
-        SmsDeliveryStatus.SENT -> Triple("Enviado a la red", Color(0xFF1976D2), Icons.Default.CheckCircle)
-        SmsDeliveryStatus.DELIVERED -> Triple("Entregado ✓", SeniorPalette.CallGreen, Icons.Default.CheckCircle)
-        SmsDeliveryStatus.ERROR -> Triple("Error", SeniorPalette.EmergencyRed, Icons.Default.Warning)
-        SmsDeliveryStatus.UNKNOWN -> Triple("Estado desconocido", Color.Gray, Icons.AutoMirrored.Filled.HelpOutline)
+        SmsDeliveryStatus.PENDING -> Triple("Enviando...", Color(0xFFFFA000), Icons.Default.Schedule)
+        SmsDeliveryStatus.SENT -> Triple("Enviado", Color(0xFF1976D2), Icons.Default.CheckCircle)
+        SmsDeliveryStatus.DELIVERED -> Triple("Recibido ✓", SeniorPalette.CallGreen, Icons.Default.CheckCircle)
+        SmsDeliveryStatus.ERROR -> Triple("No se pudo enviar", SeniorPalette.EmergencyRed, Icons.Default.Warning)
+        SmsDeliveryStatus.UNKNOWN -> Triple("En camino", Color.Gray, Icons.AutoMirrored.Filled.HelpOutline)
     }
 
     Surface(

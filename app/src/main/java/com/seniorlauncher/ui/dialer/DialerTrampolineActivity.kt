@@ -31,14 +31,15 @@ class DialerTrampolineActivity : Activity() {
         }
 
         if (rawNumber.isNotEmpty()) {
-            // Intentamos abrir el marcador real del sistema excluyendo nuestro propio paquete
+            // Intentamos abrir el marcador real del sistema excluyendo nuestro propio paquete (sin bucle implícito)
             val forwarded = forwardToSystemDialer(this, rawNumber)
             if (!forwarded) {
-                // Si no hay otro marcador, usamos CallManager.dialPhone
-                CallManager.dialPhone(this, rawNumber)
+                val err = CallManager.dialPhone(this, rawNumber, allowImplicitFallback = false)
+                if (err != null) {
+                    android.util.Log.w("DialerTrampoline", err)
+                }
             }
         } else {
-            // Si no traía número, intentamos abrir el teclado del teléfono del sistema
             val opened = forwardToSystemDialer(this, null)
             if (!opened) {
                 android.util.Log.w("DialerTrampoline", "No se encontró otra aplicación de teléfono")
@@ -58,25 +59,11 @@ class DialerTrampolineActivity : Activity() {
             } else {
                 Intent(Intent.ACTION_DIAL)
             }
-
-            val pm = context.packageManager
-            val resolveInfos = pm.queryIntentActivities(baseIntent, 0)
-            val systemDialer = resolveInfos.firstOrNull { ri ->
-                ri.activityInfo.packageName != context.packageName
-            }
-
-            return if (systemDialer != null) {
-                val targetIntent = Intent(baseIntent).apply {
-                    setClassName(systemDialer.activityInfo.packageName, systemDialer.activityInfo.name)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching {
-                    context.startActivity(targetIntent)
-                    true
-                }.getOrDefault(false)
-            } else {
-                false
-            }
+            val targetIntent = CallManager.resolveSystemDialerIntent(context, baseIntent) ?: return false
+            return runCatching {
+                context.startActivity(targetIntent)
+                true
+            }.getOrDefault(false)
         }
     }
 }

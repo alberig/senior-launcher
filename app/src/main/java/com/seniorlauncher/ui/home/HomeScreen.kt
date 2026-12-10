@@ -273,17 +273,17 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Barra inferior fija: EMERGENCIA (mantener pulsado 3s) + Ayuda
+            // Barra inferior fija: EMERGENCIA (1 toque directo hacia cuenta atrás cancelable de 20s) + Ayuda
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                SeniorHoldEmergencyButton(
-                    onTriggerEmergency = onOpenSos,
-                    holdSecondsRequired = 3,
+                SeniorWideButton(
+                    text = "EMERGENCIA",
                     icon = Icons.Default.Warning,
                     containerColor = SeniorPalette.EmergencyRed,
                     contentColor = Color.White,
+                    onClick = onOpenSos,
                     modifier = Modifier.weight(0.66f),
                     minHeight = 76.dp
                 )

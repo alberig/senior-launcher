@@ -28,31 +28,50 @@ object CallManager {
     }
 
     /**
-     * Abre el marcador de llamadas con el número indicado preparado (ACTION_DIAL).
-     * Obligatorio para servicios de emergencia (112).
-     * Busca preferentemente el marcador del sistema (ej. Samsung) para evitar bucles hacia Inicio Fácil.
+     * Resuelve un Intent explícito hacia el marcador del sistema (priorizando TelecomManager.systemDialerPackage)
+     * distinto de nuestro propio paquete para evitar bucles infinitos.
      */
-    fun dialPhone(context: Context, phone: String): String? {
-        val sanitized = phone.trim().ifEmpty { "112" }
-        val telUri = Uri.parse("tel:${Uri.encode(sanitized)}")
-
-        // Buscar un marcador telefónico nativo diferente de nuestro paquete
-        val baseIntent = Intent(Intent.ACTION_DIAL, telUri)
+    fun resolveSystemDialerIntent(context: Context, baseIntent: Intent): Intent? {
         val pm = context.packageManager
-        val candidates = pm.queryIntentActivities(baseIntent, 0)
-        val systemDialer = candidates.firstOrNull { ri ->
-            ri.activityInfo.packageName != context.packageName
+        val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager
+        val systemPkg = telecom?.systemDialerPackage?.takeIf { it.isNotBlank() && it != context.packageName }
+
+        if (systemPkg != null) {
+            val targeted = Intent(baseIntent).apply { setPackage(systemPkg) }
+            val resolved = pm.resolveActivity(targeted, 0)
+            if (resolved != null) {
+                return Intent(baseIntent).apply {
+                    setClassName(resolved.activityInfo.packageName, resolved.activityInfo.name)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
         }
 
-        val intent = if (systemDialer != null) {
-            Intent(Intent.ACTION_DIAL, telUri).apply {
-                setClassName(systemDialer.activityInfo.packageName, systemDialer.activityInfo.name)
+        val candidates = pm.queryIntentActivities(baseIntent, 0)
+        val fallback = candidates.firstOrNull { ri -> ri.activityInfo.packageName != context.packageName }
+        return fallback?.let {
+            Intent(baseIntent).apply {
+                setClassName(it.activityInfo.packageName, it.activityInfo.name)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+        }
+    }
+
+    /**
+     * Abre el marcador de llamadas con el número indicado preparado (ACTION_DIAL).
+     * Obligatorio para servicios de emergencia (112).
+     * Evita bucles hacia Inicio Fácil si no hay otro marcador cuando allowImplicitFallback = false.
+     */
+    fun dialPhone(context: Context, phone: String, allowImplicitFallback: Boolean = true): String? {
+        val sanitized = phone.trim().ifEmpty { "112" }
+        val telUri = Uri.parse("tel:${Uri.encode(sanitized)}")
+        val baseIntent = Intent(Intent.ACTION_DIAL, telUri)
+
+        val explicitIntent = resolveSystemDialerIntent(context, baseIntent)
+        val intent = explicitIntent ?: if (allowImplicitFallback) {
+            Intent(Intent.ACTION_DIAL, telUri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         } else {
-            Intent(Intent.ACTION_DIAL, telUri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            return "No se encontró otro marcador telefónico disponible."
         }
 
         return try {
