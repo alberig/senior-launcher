@@ -5,37 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Portal del Cuidador — Inicio Fácil & Mi Día</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --err: #ef4444; }
+    :root { --bg: #0f172a; --card: #1e293b; --card2: #0b1220; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --err: #ef4444; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
     header { padding: 16px 24px; background: #020617; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-    main { max-width: 1040px; margin: 24px auto; padding: 0 16px; }
+    main { max-width: 1080px; margin: 24px auto; padding: 0 16px 48px; }
     .card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+    .subcard { background: var(--card2); border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
     .tab { padding: 10px 18px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: var(--text); cursor: pointer; font-weight: 600; }
     .tab.active { background: var(--accent); color: #020617; border-color: var(--accent); }
-    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-family: monospace; font-size: 13px; }
-    textarea { min-height: 300px; }
-    button.primary { background: var(--accent); color: #020617; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
-    button.secondary { background: #334155; color: var(--text); border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .muted { color: var(--muted); font-size: 14px; }
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
+    label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
+    input, select, textarea { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-size: 14px; }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+    button.primary { background: var(--accent); color: #020617; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #334155; color: var(--text); border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button.danger { background: #7f1d1d; color: #fecaca; border: none; padding: 6px 10px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .muted { color: var(--muted); font-size: 13px; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0f172a; border: 1px solid #475569; }
     .status-ok { color: var(--ok); font-weight: 600; }
     .status-err { color: var(--err); font-weight: 600; }
     .hidden { display: none; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #334155; margin-bottom: 8px; }
     img.qr { max-width: 260px; border-radius: 10px; background: #fff; padding: 8px; margin-top: 12px; }
   </style>
 </head>
 <body>
   <header>
-    <strong>🏡 Portal Remoto del Cuidador (Multi-Dispositivo)</strong>
+    <strong>🏡 Portal Remoto del Cuidador</strong>
     <span id="connBadge" class="muted">Comprobando Authentik...</span>
   </header>
   <main>
     <div id="loginCard" class="card">
       <h2>Acceso del Cuidador</h2>
-      <p class="muted">Si accedes por Authentik entrarás automáticamente. En red local puedes usar <code>PORTAL_ADMIN_PASSWORD</code>.</p>
+      <p class="muted">Si entras a través de Authentik accederás automáticamente. En red local puedes usar la contraseña de respaldo.</p>
       <input id="adminPass" type="password" placeholder="Contraseña de respaldo" />
       <button class="primary" style="margin-top:10px;" onclick="login()">Entrar al Portal</button>
       <p id="loginErr" class="status-err"></p>
@@ -62,48 +68,202 @@
         <button class="tab" onclick="showTab('wa', this)">💬 Puente WhatsApp</button>
       </div>
 
+      <!-- TAB 1: INICIO FÁCIL (FORMULARIO VISUAL) -->
       <section id="tab-app" class="card">
-        <h3>Configuración Remota de Inicio Fácil</h3>
+        <h3>Configuración de Inicio Fácil</h3>
         <p id="appMeta" class="muted"></p>
-        <textarea id="appJson" placeholder="Sube la configuración inicial desde el móvil o pega aquí el JSON"></textarea>
-        <button class="primary" style="margin-top:10px;" onclick="saveConfig('app')">Guardar y publicar a este teléfono</button>
+
+        <div class="subcard">
+          <h4>Emergencias e Informes</h4>
+          <div class="grid2">
+            <label class="field">Número de emergencia (SOS)
+              <input id="app_emergencyNumber" placeholder="112" />
+            </label>
+            <label class="field">Teléfono del cuidador para informes SMS
+              <input id="app_caregiverSmsTargetPhone" placeholder="+34600000000" />
+            </label>
+          </div>
+          <div style="margin-top:12px; display:grid; gap:8px;">
+            <label class="check"><input id="app_caregiverSmsReportEnabled" type="checkbox" /> Enviar informe semanal por SMS al cuidador</label>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h4>Interfaz, Llamadas y WhatsApp</h4>
+          <div style="display:grid; gap:10px;">
+            <label class="check"><input id="app_darkTheme" type="checkbox" /> Modo oscuro</label>
+            <label class="check"><input id="app_customInCallUiEnabled" type="checkbox" /> Pantalla de llamada con botones gigantes (sin deslizar)</label>
+            <label class="check"><input id="app_simpleWhatsAppEnabled" type="checkbox" /> Modo WhatsApp ultra-sencillo</label>
+            <label class="check"><input id="app_useHomelabWhatsAppBridge" type="checkbox" /> Usar Puente WhatsApp del Homelab (sin abrir WhatsApp oficial)</label>
+            <label class="check"><input id="app_allowGroupReplyByVoice" type="checkbox" /> Permitir responder en grupos por voz</label>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h4>Botones visibles en la pantalla principal</h4>
+          <div class="grid2">
+            <label class="check"><input id="btn_CALL" type="checkbox" /> 📞 Llamar</label>
+            <label class="check"><input id="btn_MESSAGES" type="checkbox" /> 💬 WhatsApp / Mensajes</label>
+            <label class="check"><input id="btn_CAMERA" type="checkbox" /> 📷 Cámara</label>
+            <label class="check"><input id="btn_PHOTOS" type="checkbox" /> 🖼️ Fotos</label>
+            <label class="check"><input id="btn_INSTAGRAM" type="checkbox" /> 📸 Instagram</label>
+            <label class="check"><input id="btn_APPS" type="checkbox" /> 🧩 Mis Apps</label>
+          </div>
+        </div>
+
+        <button class="primary" onclick="saveAppForm()">Guardar y publicar a Inicio Fácil</button>
         <p id="appMsg"></p>
       </section>
 
+      <!-- TAB 2: MI DÍA (FORMULARIO VISUAL) -->
       <section id="tab-midia" class="card hidden">
-        <h3>Configuración Remota de Mi Día</h3>
+        <h3>Configuración de Mi Día</h3>
         <p id="midiaMeta" class="muted"></p>
-        <textarea id="midiaJson" placeholder="Sube la configuración inicial desde el móvil o pega aquí el JSON"></textarea>
-        <button class="primary" style="margin-top:10px;" onclick="saveConfig('mi-dia')">Guardar y publicar a este teléfono</button>
+
+        <div class="subcard">
+          <h4>Datos generales y Tiempo</h4>
+          <div class="grid2">
+            <label class="field">Nombre de tu madre
+              <input id="md_seniorName" placeholder="Isabel" />
+            </label>
+            <label class="field">PIN del cuidador
+              <input id="md_caregiverPin" placeholder="1234" />
+            </label>
+            <label class="field">Ciudad (Open-Meteo)
+              <input id="md_cityName" placeholder="Madrid" />
+            </label>
+            <label class="field">Latitud
+              <input id="md_latitude" type="number" step="0.0001" />
+            </label>
+            <label class="field">Longitud
+              <input id="md_longitude" type="number" step="0.0001" />
+            </label>
+            <label class="check" style="margin-top:20px;"><input id="md_darkTheme" type="checkbox" /> Modo oscuro</label>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h4>💊 Medicación / Pastillas</h4>
+          <div id="medsList"></div>
+          <div class="grid2" style="margin-top:10px;">
+            <input id="newMedName" placeholder="Nombre (ej: Pastilla tensión)" />
+            <input id="newMedInst" placeholder="Indicaciones (ej: Con el desayuno)" />
+            <select id="newMedSlot">
+              <option value="MORNING">Mañana</option>
+              <option value="EVENING">Tarde / Noche</option>
+            </select>
+            <select id="newMedFreq">
+              <option value="DAILY">Todos los días</option>
+              <option value="WEEKLY">Semanal</option>
+              <option value="BIWEEKLY">Cada 15 días</option>
+            </select>
+          </div>
+          <button class="secondary" style="margin-top:8px;" onclick="addMedication()">+ Añadir pastilla</button>
+        </div>
+
+        <div class="subcard">
+          <h4>👶 ¿Dónde está el nieto? (Bruno-Sync)</h4>
+          <div class="grid2">
+            <label class="field">Nombre del nieto
+              <input id="md_grandchildName" placeholder="Bruno" />
+            </label>
+            <label class="field">URL Bruno-Sync
+              <input id="md_brunoSyncBaseUrl" placeholder="https://bruno.patunet.eu" />
+            </label>
+            <label class="field">API Key Bruno-Sync
+              <input id="md_brunoSyncApiKey" type="password" />
+            </label>
+            <label class="field">Etiqueta casa de Mamá
+              <input id="md_momLabel" />
+            </label>
+            <label class="field">Etiqueta casa de Papá
+              <input id="md_dadLabel" />
+            </label>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h4>🖼️ Recuerdos (Immich) y Marco de Fotos</h4>
+          <div class="grid2">
+            <label class="field">URL Immich
+              <input id="md_immichBaseUrl" placeholder="https://fotos.patunet.eu" />
+            </label>
+            <label class="field">API Key Immich
+              <input id="md_immichApiKey" type="password" />
+            </label>
+            <label class="field">Tags (separados por coma)
+              <input id="md_immichTags" placeholder="mama, recuerdos" />
+            </label>
+            <label class="field">ID de álbum (opcional)
+              <input id="md_immichAlbumId" />
+            </label>
+            <label class="field">Fotos diarias (3-25)
+              <input id="md_dailyMemoriesCount" type="number" min="3" max="25" />
+            </label>
+            <label class="field">Segundos por foto en marco
+              <input id="md_photoFrameIntervalSeconds" type="number" min="5" max="120" />
+            </label>
+          </div>
+          <label class="check" style="margin-top:10px;"><input id="md_autoPhotoFrameOnCharge" type="checkbox" /> Activar marco de fotos automáticamente al cargar</label>
+        </div>
+
+        <div class="subcard">
+          <h4>📰 Noticias y 💬 Telegram</h4>
+          <div class="grid2">
+            <label class="field">URL RSS de noticias
+              <input id="md_newsRssUrl" />
+            </label>
+            <label class="field">Máx. titulares (1-15)
+              <input id="md_maxHeadlines" type="number" min="1" max="15" />
+            </label>
+            <label class="field">Token del Bot Telegram
+              <input id="md_telegramBotToken" type="password" />
+            </label>
+            <label class="field">Chat ID del cuidador
+              <input id="md_telegramChatId" />
+            </label>
+            <label class="field">Nombre mostrado en notas
+              <input id="md_caregiverDisplayName" placeholder="Tu familia" />
+            </label>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h4>🎂 Cumpleaños familiares</h4>
+          <div id="bdaysList"></div>
+          <div class="grid2" style="margin-top:10px;">
+            <input id="newBdayName" placeholder="Nombre (ej: Bruno)" />
+            <input id="newBdayRel" placeholder="Parentesco (ej: Nieto)" />
+            <input id="newBdayDay" type="number" min="1" max="31" placeholder="Día (1-31)" />
+            <input id="newBdayMonth" type="number" min="1" max="12" placeholder="Mes (1-12)" />
+          </div>
+          <button class="secondary" style="margin-top:8px;" onclick="addBirthday()">+ Añadir cumpleaños</button>
+        </div>
+
+        <button class="primary" onclick="saveMiDiaForm()">Guardar y publicar a Mi Día</button>
         <p id="midiaMsg"></p>
       </section>
 
+      <!-- TAB 3: MDM -->
       <section id="tab-mdm" class="card hidden">
         <h3>Control Remoto / Device Owner (MDM)</h3>
-        <p class="muted">Configura políticas independientes para este teléfono (actualizaciones silenciosas sin prompts, bloqueo de WhatsApp oficial y actualizaciones del SO de madrugada).</p>
         <div style="display:grid; gap:12px; max-width:560px;">
-          <label>Canal de actualizaciones:
+          <label class="field">Canal de actualizaciones
             <select id="polChannel">
               <option value="stable">stable (Producción)</option>
               <option value="beta">beta (Pruebas)</option>
             </select>
           </label>
-          <label>Tag de release objetivo (opcional, ej: v1.5):
+          <label class="field">Tag de release objetivo (opcional, ej: v1.5)
             <input id="polTargetTag" placeholder="Vacío = último release del canal" />
           </label>
-          <label style="display:flex; align-items:center; gap:8px;">
-            <input id="polHideWa" type="checkbox" style="width:auto;" />
-            Ocultar WhatsApp oficial en el teléfono (requiere Device Owner)
-          </label>
-          <label style="display:flex; align-items:center; gap:8px;">
-            <input id="polSilentOta" type="checkbox" style="width:auto;" />
-            Instalar actualizaciones OTA silenciosamente sin prompts (requiere Device Owner)
-          </label>
+          <label class="check"><input id="polHideWa" type="checkbox" /> Ocultar WhatsApp oficial en el teléfono (requiere Device Owner)</label>
+          <label class="check"><input id="polSilentOta" type="checkbox" /> Instalar actualizaciones OTA silenciosamente sin prompts (requiere Device Owner)</label>
           <div class="row">
-            <label style="flex:1;">Ventana SO inicio (hora 0-23):
+            <label class="field" style="flex:1;">Ventana SO inicio (hora 0-23)
               <input id="polOsStart" type="number" min="0" max="23" value="2" />
             </label>
-            <label style="flex:1;">Ventana SO fin (hora 0-23):
+            <label class="field" style="flex:1;">Ventana SO fin (hora 0-23)
               <input id="polOsEnd" type="number" min="0" max="23" value="5" />
             </label>
           </div>
@@ -119,6 +279,7 @@
         <p id="cloneMsg"></p>
       </section>
 
+      <!-- TAB 4: PUENTE WHATSAPP -->
       <section id="tab-wa" class="card hidden">
         <h3>Puente WhatsApp (WAHA)</h3>
         <p id="wahaStatus" class="muted">Comprobando estado de WAHA...</p>
@@ -126,12 +287,10 @@
         <div><img id="wahaQr" class="qr hidden" alt="QR de WhatsApp" /></div>
         <hr style="border-color:#334155; margin:20px 0;" />
         <h4>Control de chats permitidos</h4>
-        <label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-          <input id="waAllowGroups" type="checkbox" style="width:auto;" />
-          Permitir grupos automáticamente (desactivado por defecto)
+        <label class="check" style="margin-bottom:10px;"><input id="waAllowGroups" type="checkbox" /> Permitir grupos automáticamente (desactivado por defecto)</label>
+        <label class="field">IDs de chats permitidos (uno por línea; vacío = todos los chats individuales)
+          <textarea id="waAllowedIds" style="min-height:110px;"></textarea>
         </label>
-        <p class="muted">IDs de chats permitidos (uno por línea; vacío = todos los chats individuales):</p>
-        <textarea id="waAllowedIds" style="min-height:110px;"></textarea>
         <button class="primary" style="margin-top:10px;" onclick="saveWaSettings()">Guardar filtro de WhatsApp</button>
         <p id="waMsg"></p>
       </section>
@@ -139,9 +298,11 @@
   </main>
 
   <script>
+    const HOME_BUTTONS = ['CALL', 'MESSAGES', 'CAMERA', 'PHOTOS', 'INSTAGRAM', 'APPS'];
     let adminPassword = '';
     let activeDeviceId = 'mama';
-    let allDevices = [];
+    let currentMeds = [];
+    let currentBdays = [];
 
     function showTab(name, btn) {
       document.querySelectorAll('section[id^="tab-"]').forEach(el => el.classList.add('hidden'));
@@ -162,7 +323,6 @@
       if (!res.ok) return false;
       const data = await res.json();
       activeDeviceId = data.activeDevice.id;
-      allDevices = data.devices || [];
       renderOverview(data);
       return true;
     }
@@ -180,7 +340,6 @@
         document.getElementById('connBadge').className = 'status-ok';
       } catch (_) {}
     }
-
     window.addEventListener('DOMContentLoaded', tryAutoLoginAuthentik);
 
     async function login() {
@@ -195,6 +354,66 @@
       document.getElementById('connBadge').textContent = 'Conectado (local)';
       document.getElementById('connBadge').className = 'status-ok';
     }
+
+    function renderMeds() {
+      const container = document.getElementById('medsList');
+      if (!currentMeds.length) {
+        container.innerHTML = '<p class="muted">Sin pastillas configuradas todavía.</p>';
+        return;
+      }
+      container.innerHTML = currentMeds.map((m, i) => `
+        <div class="item-row">
+          <div><strong>${m.name}</strong> <span class="muted">(${m.timeSlot === 'EVENING' ? 'Tarde/Noche' : 'Mañana'} · ${m.frequency})</span><div class="muted">${m.instructions || ''}</div></div>
+          <button class="danger" onclick="removeMed(${i})">Quitar</button>
+        </div>
+      `).join('');
+    }
+
+    function addMedication() {
+      const name = document.getElementById('newMedName').value.trim();
+      if (!name) return;
+      currentMeds.push({
+        id: 'med_' + Date.now(),
+        name,
+        instructions: document.getElementById('newMedInst').value.trim(),
+        timeSlot: document.getElementById('newMedSlot').value,
+        frequency: document.getElementById('newMedFreq').value,
+        dayOfWeek: 1,
+        startEpochDay: 0
+      });
+      document.getElementById('newMedName').value = '';
+      document.getElementById('newMedInst').value = '';
+      renderMeds();
+    }
+    function removeMed(idx) { currentMeds.splice(idx, 1); renderMeds(); }
+
+    function renderBdays() {
+      const container = document.getElementById('bdaysList');
+      if (!currentBdays.length) {
+        container.innerHTML = '<p class="muted">Sin cumpleaños configurados.</p>';
+        return;
+      }
+      container.innerHTML = currentBdays.map((b, i) => `
+        <div class="item-row">
+          <div><strong>${b.name}</strong> <span class="muted">${b.relation ? '(' + b.relation + ') · ' : ''}${b.day}/${b.month}</span></div>
+          <button class="danger" onclick="removeBday(${i})">Quitar</button>
+        </div>
+      `).join('');
+    }
+
+    function addBirthday() {
+      const name = document.getElementById('newBdayName').value.trim();
+      const day = Number(document.getElementById('newBdayDay').value);
+      const month = Number(document.getElementById('newBdayMonth').value);
+      if (!name || !day || !month) return;
+      currentBdays.push({ id: 'bday_' + Date.now(), name, relation: document.getElementById('newBdayRel').value.trim(), day, month });
+      document.getElementById('newBdayName').value = '';
+      document.getElementById('newBdayRel').value = '';
+      document.getElementById('newBdayDay').value = '';
+      document.getElementById('newBdayMonth').value = '';
+      renderBdays();
+    }
+    function removeBday(idx) { currentBdays.splice(idx, 1); renderBdays(); }
 
     function renderOverview(data) {
       const dev = data.activeDevice;
@@ -217,20 +436,60 @@
       });
 
       const t = dev.telemetry || {};
-      const badges = document.getElementById('deviceBadges');
-      badges.innerHTML = `
+      document.getElementById('deviceBadges').innerHTML = `
         <span class="badge">Canal: ${dev.updateChannel || 'stable'}</span>
         <span class="badge">${t.isDeviceOwner ? '🛡️ Device Owner ACTIVO' : '⚠️ Modo Usuario Normal'}</span>
       `;
       document.getElementById('deviceTelemetry').textContent =
-        `Inicio Fácil: v${t.appVersion || '?'} (code ${t.appVersionCode || 0}) · Última conexión: ${t.lastSeenApp || 'Nunca'} | ` +
-        `Mi Día: v${t.miDiaVersion || '?'} (code ${t.miDiaVersionCode || 0}) · Última conexión: ${t.lastSeenMiDia || 'Nunca'}`;
+        `Inicio Fácil: v${t.appVersion || '?'} · Última conexión: ${t.lastSeenApp || 'Nunca'} | ` +
+        `Mi Día: v${t.miDiaVersion || '?'} · Última conexión: ${t.lastSeenMiDia || 'Nunca'}`;
 
-      document.getElementById('appMeta').textContent = `[${dev.id}] Revisión: ${data.appConfig.revision} · Actualizado: ${data.appConfig.updatedAt || 'Nunca'}`;
-      document.getElementById('appJson').value = data.appConfig.config ? JSON.stringify(data.appConfig.config, null, 2) : '';
-      document.getElementById('midiaMeta').textContent = `[${dev.id}] Revisión: ${data.miDiaConfig.revision} · Actualizado: ${data.miDiaConfig.updatedAt || 'Nunca'}`;
-      document.getElementById('midiaJson').value = data.miDiaConfig.config ? JSON.stringify(data.miDiaConfig.config, null, 2) : '';
+      // Poblar formulario Inicio Fácil
+      const appCfg = data.appConfig.config || {};
+      document.getElementById('appMeta').textContent = `[${dev.id}] Revisión #${data.appConfig.revision} · Actualizado: ${data.appConfig.updatedAt || 'Nunca'}`;
+      document.getElementById('app_emergencyNumber').value = appCfg.emergencyNumber || '112';
+      document.getElementById('app_caregiverSmsTargetPhone').value = appCfg.caregiverSmsTargetPhone || '';
+      document.getElementById('app_caregiverSmsReportEnabled').checked = appCfg.caregiverSmsReportEnabled !== false;
+      document.getElementById('app_darkTheme').checked = Boolean(appCfg.darkTheme);
+      document.getElementById('app_customInCallUiEnabled').checked = appCfg.customInCallUiEnabled !== false;
+      document.getElementById('app_simpleWhatsAppEnabled').checked = appCfg.simpleWhatsAppEnabled !== false;
+      document.getElementById('app_useHomelabWhatsAppBridge').checked = Boolean(appCfg.useHomelabWhatsAppBridge);
+      document.getElementById('app_allowGroupReplyByVoice').checked = Boolean(appCfg.allowGroupReplyByVoice);
+      const vis = Array.isArray(appCfg.visibleButtons) ? appCfg.visibleButtons : HOME_BUTTONS;
+      HOME_BUTTONS.forEach(b => { document.getElementById('btn_' + b).checked = vis.includes(b); });
 
+      // Poblar formulario Mi Día
+      const md = data.miDiaConfig.config || {};
+      document.getElementById('midiaMeta').textContent = `[${dev.id}] Revisión #${data.miDiaConfig.revision} · Actualizado: ${data.miDiaConfig.updatedAt || 'Nunca'}`;
+      document.getElementById('md_seniorName').value = md.seniorName || 'Isabel';
+      document.getElementById('md_caregiverPin').value = md.caregiverPin || '1234';
+      document.getElementById('md_cityName').value = md.cityName || 'Madrid';
+      document.getElementById('md_latitude').value = md.latitude ?? 40.4168;
+      document.getElementById('md_longitude').value = md.longitude ?? -3.7038;
+      document.getElementById('md_darkTheme').checked = Boolean(md.darkTheme);
+      document.getElementById('md_grandchildName').value = md.grandchildName || 'Bruno';
+      document.getElementById('md_brunoSyncBaseUrl').value = md.brunoSyncBaseUrl || 'https://bruno.patunet.eu';
+      document.getElementById('md_brunoSyncApiKey').value = md.brunoSyncApiKey || '';
+      document.getElementById('md_momLabel').value = md.momLabel || 'en tu casa (con Mamá)';
+      document.getElementById('md_dadLabel').value = md.dadLabel || 'en casa de su Papá';
+      document.getElementById('md_immichBaseUrl').value = md.immichBaseUrl || '';
+      document.getElementById('md_immichApiKey').value = md.immichApiKey || '';
+      document.getElementById('md_immichTags').value = md.immichTags || 'mama, recuerdos';
+      document.getElementById('md_immichAlbumId').value = md.immichAlbumId || '';
+      document.getElementById('md_dailyMemoriesCount').value = md.dailyMemoriesCount ?? 8;
+      document.getElementById('md_photoFrameIntervalSeconds').value = md.photoFrameIntervalSeconds ?? 15;
+      document.getElementById('md_autoPhotoFrameOnCharge').checked = md.autoPhotoFrameOnCharge !== false;
+      document.getElementById('md_newsRssUrl').value = md.newsRssUrl || 'https://www.20minutos.es/rss/';
+      document.getElementById('md_maxHeadlines').value = md.maxHeadlines ?? 5;
+      document.getElementById('md_telegramBotToken').value = md.telegramBotToken || '';
+      document.getElementById('md_telegramChatId').value = md.telegramChatId || '';
+      document.getElementById('md_caregiverDisplayName').value = md.caregiverDisplayName || 'Tu familia';
+      currentMeds = Array.isArray(md.medications) ? JSON.parse(JSON.stringify(md.medications)) : [];
+      currentBdays = Array.isArray(md.birthdays) ? JSON.parse(JSON.stringify(md.birthdays)) : [];
+      renderMeds();
+      renderBdays();
+
+      // Poblar MDM
       const pol = dev.policy || {};
       document.getElementById('polChannel').value = dev.updateChannel || 'stable';
       document.getElementById('polTargetTag').value = dev.targetReleaseTag || '';
@@ -239,47 +498,91 @@
       document.getElementById('polOsStart').value = pol.osUpdateWindowStartHour ?? 2;
       document.getElementById('polOsEnd').value = pol.osUpdateWindowEndHour ?? 5;
 
+      // Poblar WA
       document.getElementById('waAllowGroups').checked = Boolean(data.whatsappSettings.allowGroups);
       document.getElementById('waAllowedIds').value = (data.whatsappSettings.allowedChatIds || []).join('\n');
     }
 
-    async function switchDevice(id) {
-      activeDeviceId = id;
-      await loadOverview(id);
+    async function saveAppForm() {
+      const options = {
+        emergencyNumber: document.getElementById('app_emergencyNumber').value,
+        caregiverSmsTargetPhone: document.getElementById('app_caregiverSmsTargetPhone').value,
+        caregiverSmsReportEnabled: document.getElementById('app_caregiverSmsReportEnabled').checked,
+        darkTheme: document.getElementById('app_darkTheme').checked,
+        customInCallUiEnabled: document.getElementById('app_customInCallUiEnabled').checked,
+        simpleWhatsAppEnabled: document.getElementById('app_simpleWhatsAppEnabled').checked,
+        useHomelabWhatsAppBridge: document.getElementById('app_useHomelabWhatsAppBridge').checked,
+        allowGroupReplyByVoice: document.getElementById('app_allowGroupReplyByVoice').checked,
+        visibleButtons: HOME_BUTTONS.filter(b => document.getElementById('btn_' + b).checked)
+      };
+      const res = await api(`/admin/api/config/app?deviceId=${encodeURIComponent(activeDeviceId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ deviceId: activeDeviceId, config: options })
+      });
+      const out = await res.json();
+      const el = document.getElementById('appMsg');
+      if (res.ok) {
+        el.className = 'status-ok';
+        el.textContent = `✅ Guardado en [${activeDeviceId}] (Revisión #${out.revision}). El JSON se generó automáticamente en el servidor.`;
+        await loadOverview(activeDeviceId);
+      } else {
+        el.className = 'status-err';
+        el.textContent = '❌ Error al guardar configuración.';
+      }
     }
 
+    async function saveMiDiaForm() {
+      const options = {
+        seniorName: document.getElementById('md_seniorName').value,
+        caregiverPin: document.getElementById('md_caregiverPin').value,
+        cityName: document.getElementById('md_cityName').value,
+        latitude: Number(document.getElementById('md_latitude').value),
+        longitude: Number(document.getElementById('md_longitude').value),
+        darkTheme: document.getElementById('md_darkTheme').checked,
+        grandchildName: document.getElementById('md_grandchildName').value,
+        brunoSyncBaseUrl: document.getElementById('md_brunoSyncBaseUrl').value,
+        brunoSyncApiKey: document.getElementById('md_brunoSyncApiKey').value,
+        momLabel: document.getElementById('md_momLabel').value,
+        dadLabel: document.getElementById('md_dadLabel').value,
+        immichBaseUrl: document.getElementById('md_immichBaseUrl').value,
+        immichApiKey: document.getElementById('md_immichApiKey').value,
+        immichTags: document.getElementById('md_immichTags').value,
+        immichAlbumId: document.getElementById('md_immichAlbumId').value,
+        dailyMemoriesCount: Number(document.getElementById('md_dailyMemoriesCount').value),
+        photoFrameIntervalSeconds: Number(document.getElementById('md_photoFrameIntervalSeconds').value),
+        autoPhotoFrameOnCharge: document.getElementById('md_autoPhotoFrameOnCharge').checked,
+        newsRssUrl: document.getElementById('md_newsRssUrl').value,
+        maxHeadlines: Number(document.getElementById('md_maxHeadlines').value),
+        telegramBotToken: document.getElementById('md_telegramBotToken').value,
+        telegramChatId: document.getElementById('md_telegramChatId').value,
+        caregiverDisplayName: document.getElementById('md_caregiverDisplayName').value,
+        medications: currentMeds,
+        birthdays: currentBdays
+      };
+      const res = await api(`/admin/api/config/mi-dia?deviceId=${encodeURIComponent(activeDeviceId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ deviceId: activeDeviceId, config: options })
+      });
+      const out = await res.json();
+      const el = document.getElementById('midiaMsg');
+      if (res.ok) {
+        el.className = 'status-ok';
+        el.textContent = `✅ Guardado en [${activeDeviceId}] (Revisión #${out.revision}). El JSON se generó automáticamente en el servidor.`;
+        await loadOverview(activeDeviceId);
+      } else {
+        el.className = 'status-err';
+        el.textContent = '❌ Error al guardar configuración.';
+      }
+    }
+
+    async function switchDevice(id) { activeDeviceId = id; await loadOverview(id); }
     async function createNewDevice() {
       const id = prompt('ID corto para el nuevo teléfono (ej: pruebas, abuelo):');
       if (!id || !id.trim()) return;
-      const label = prompt('Nombre descriptivo (ej: Samsung A12 Pruebas):', id.trim());
+      const label = prompt('Nombre descriptivo:', id.trim());
       const res = await api('/admin/api/devices', { method: 'POST', body: JSON.stringify({ id: id.trim(), label }) });
-      if (res.ok) {
-        const created = await res.json();
-        await loadOverview(created.id);
-      }
+      if (res.ok) { const created = await res.json(); await loadOverview(created.id); }
     }
-
-    async function saveConfig(target) {
-      const isApp = target === 'app';
-      const txt = document.getElementById(isApp ? 'appJson' : 'midiaJson').value;
-      const msgEl = document.getElementById(isApp ? 'appMsg' : 'midiaMsg');
-      try {
-        const parsed = JSON.parse(txt);
-        const res = await api(`/admin/api/config/${target}?deviceId=${encodeURIComponent(activeDeviceId)}`, {
-          method: 'PUT',
-          body: JSON.stringify({ deviceId: activeDeviceId, config: parsed })
-        });
-        const out = await res.json();
-        if (!res.ok) throw new Error(out.error || 'Error guardando');
-        msgEl.className = 'status-ok';
-        msgEl.textContent = `✅ Guardado en [${activeDeviceId}] (Revisión ${out.revision}).`;
-        await loadOverview(activeDeviceId);
-      } catch (e) {
-        msgEl.className = 'status-err';
-        msgEl.textContent = '❌ JSON inválido o error al guardar: ' + e.message;
-      }
-    }
-
     async function savePolicy() {
       const payload = {
         updateChannel: document.getElementById('polChannel').value,
@@ -289,41 +592,25 @@
         osUpdateWindowStartHour: Number(document.getElementById('polOsStart').value || 2),
         osUpdateWindowEndHour: Number(document.getElementById('polOsEnd').value || 5)
       };
-      const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/policy`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-      });
+      const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/policy`, { method: 'PUT', body: JSON.stringify(payload) });
       const el = document.getElementById('polMsg');
-      if (res.ok) {
-        el.className = 'status-ok';
-        el.textContent = `✅ Políticas guardadas para [${activeDeviceId}].`;
-        await loadOverview(activeDeviceId);
-      } else {
-        el.className = 'status-err';
-        el.textContent = '❌ Error guardando políticas.';
-      }
+      el.className = res.ok ? 'status-ok' : 'status-err';
+      el.textContent = res.ok ? `✅ Políticas guardadas para [${activeDeviceId}].` : '❌ Error guardando políticas.';
+      if (res.ok) await loadOverview(activeDeviceId);
     }
-
     async function cloneToTarget() {
       const targetId = document.getElementById('cloneTargetSelect').value;
       if (!targetId) return;
       const res = await api(`/admin/api/devices/${encodeURIComponent(activeDeviceId)}/clone-to/${encodeURIComponent(targetId)}`, { method: 'POST' });
       const el = document.getElementById('cloneMsg');
-      if (res.ok) {
-        el.className = 'status-ok';
-        el.textContent = `✅ Configuración copiada de [${activeDeviceId}] a [${targetId}].`;
-      } else {
-        el.className = 'status-err';
-        el.textContent = '❌ Error clonando configuración.';
-      }
+      el.className = res.ok ? 'status-ok' : 'status-err';
+      el.textContent = res.ok ? `✅ Configuración copiada de [${activeDeviceId}] a [${targetId}].` : '❌ Error clonando.';
     }
-
     async function refreshWahaStatus() {
       const res = await api('/admin/api/waha/status');
       const data = await res.json();
       document.getElementById('wahaStatus').textContent = `Estado de WAHA: ${data.status}`;
     }
-
     async function loadWahaQr() {
       const headers = adminPassword ? { 'X-Admin-Password': adminPassword } : {};
       const res = await fetch('/admin/api/waha/qr', { headers });
@@ -333,23 +620,16 @@
         img.classList.add('hidden');
         return;
       }
-      const blob = await res.blob();
-      img.src = URL.createObjectURL(blob);
+      img.src = URL.createObjectURL(await res.blob());
       img.classList.remove('hidden');
     }
-
     async function saveWaSettings() {
       const allowGroups = document.getElementById('waAllowGroups').checked;
       const allowedChatIds = document.getElementById('waAllowedIds').value.split('\n').map(s => s.trim()).filter(Boolean);
       const res = await api('/admin/api/whatsapp/settings', { method: 'PUT', body: JSON.stringify({ allowGroups, allowedChatIds }) });
       const msgEl = document.getElementById('waMsg');
-      if (res.ok) {
-        msgEl.className = 'status-ok';
-        msgEl.textContent = '✅ Filtro de WhatsApp guardado.';
-      } else {
-        msgEl.className = 'status-err';
-        msgEl.textContent = '❌ Error guardando filtro.';
-      }
+      msgEl.className = res.ok ? 'status-ok' : 'status-err';
+      msgEl.textContent = res.ok ? '✅ Filtro de WhatsApp guardado.' : '❌ Error guardando filtro.';
     }
   </script>
 </body>

@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
 const { PortalStore } = require('./store');
+const { buildAppConfig, buildMiDiaConfig } = require('./configBuilder');
 
 function createApp(options = {}) {
   const dataDir = options.dataDir || process.env.DATA_DIR || path.join(__dirname, '..', 'data', 'portal');
@@ -283,20 +284,24 @@ function createApp(options = {}) {
 
   app.put('/admin/api/config/app', requireAdminAuth, (req, res) => {
     const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
-    const configObj = req.body && req.body.config ? req.body.config : req.body;
-    if (!configObj || typeof configObj !== 'object') {
+    const rawOptions = req.body && req.body.config ? req.body.config : req.body;
+    if (!rawOptions || typeof rawOptions !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    res.json(store.saveConfig('app', configObj, true, deviceId));
+    const existing = store.getConfig('app', deviceId).config || {};
+    const builtJson = buildAppConfig(rawOptions, existing);
+    res.json(store.saveConfig('app', builtJson, true, deviceId));
   });
 
   app.put('/admin/api/config/mi-dia', requireAdminAuth, (req, res) => {
     const deviceId = req.query.deviceId || (req.body && req.body.deviceId) || 'mama';
-    const configObj = req.body && req.body.config ? req.body.config : req.body;
-    if (!configObj || typeof configObj !== 'object') {
+    const rawOptions = req.body && req.body.config ? req.body.config : req.body;
+    if (!rawOptions || typeof rawOptions !== 'object') {
       return res.status(400).json({ error: 'invalid_config' });
     }
-    res.json(store.saveConfig('mi-dia', configObj, true, deviceId));
+    const existing = store.getConfig('mi-dia', deviceId).config || {};
+    const builtJson = buildMiDiaConfig(rawOptions, existing);
+    res.json(store.saveConfig('mi-dia', builtJson, true, deviceId));
   });
 
   app.put('/admin/api/whatsapp/settings', requireAdminAuth, (req, res) => {

@@ -90,3 +90,32 @@ test('PortalStore gestiona N dispositivos con versiones independientes y clonado
   store.cloneDeviceConfig('pruebas', 'mama');
   assert.equal(store.getConfig('mi-dia', 'mama').config.cityName, 'Bilbao');
 });
+
+test('configBuilder construye JSON válido para :app y :mi-dia desde opciones de formulario', () => {
+  const { buildAppConfig, buildMiDiaConfig } = require('../src/configBuilder');
+
+  const appJson = buildAppConfig(
+    {
+      emergencyNumber: '112',
+      useHomelabWhatsAppBridge: true,
+      visibleButtons: ['CALL', 'MESSAGES', 'INVALID_BTN']
+    },
+    { onboardingCompleted: true }
+  );
+  assert.equal(appJson.onboardingCompleted, true);
+  assert.equal(appJson.useHomelabWhatsAppBridge, true);
+  assert.deepEqual(appJson.visibleButtons, ['CALL', 'MESSAGES']);
+
+  const miDiaJson = buildMiDiaConfig(
+    {
+      seniorName: 'Isabel',
+      dailyMemoriesCount: 99,
+      medications: [{ name: 'Sintrom', timeSlot: 'EVENING', frequency: 'DAILY' }]
+    },
+    { radioStations: [{ id: 'rne1' }] }
+  );
+  assert.equal(miDiaJson.dailyMemoriesCount, 25);
+  assert.equal(miDiaJson.medications.length, 1);
+  assert.equal(miDiaJson.medications[0].name, 'Sintrom');
+  assert.equal(miDiaJson.radioStations.length, 1);
+});
