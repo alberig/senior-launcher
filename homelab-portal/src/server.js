@@ -7,6 +7,11 @@ function createApp(options = {}) {
   const dataDir = options.dataDir || process.env.DATA_DIR || path.join(__dirname, '..', 'data', 'portal');
   const apiKey = options.apiKey ?? process.env.PORTAL_API_KEY ?? '';
   const adminPassword = options.adminPassword ?? process.env.PORTAL_ADMIN_PASSWORD ?? '';
+  const trustAuthentikHeaders = String(options.trustAuthentikHeaders ?? process.env.AUTHENTIK_TRUST_PROXY ?? 'true').toLowerCase() === 'true';
+  const authentikAllowedUsers = String(options.authentikAllowedUsers ?? process.env.AUTHENTIK_ALLOWED_USERS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
   const wahaBaseUrl = (options.wahaBaseUrl || process.env.WAHA_BASE_URL || 'http://waha:3000').replace(/\/+$/, '');
   const wahaApiKey = options.wahaApiKey ?? process.env.WAHA_API_KEY ?? '';
   const wahaSession = options.wahaSession || process.env.WAHA_SESSION || 'default';
@@ -33,11 +38,29 @@ function createApp(options = {}) {
     return next();
   }
 
+  function resolveAuthentikUser(req) {
+    if (!trustAuthentikHeaders) return null;
+    const user = (req.header('X-Authentik-Username') || req.header('X-Authentik-Email') || '').trim();
+    if (!user) return null;
+    if (authentikAllowedUsers.length > 0 && !authentikAllowedUsers.includes(user.toLowerCase())) {
+      return null;
+    }
+    return user;
+  }
+
   function requireAdminAuth(req, res, next) {
+    const akUser = resolveAuthentikUser(req);
+    if (akUser) {
+      req.adminUser = akUser;
+      req.authVia = 'authentik';
+      return next();
+    }
     const provided = req.header('X-Admin-Password') || '';
     if (!adminPassword || !timingSafeEqualStr(provided, adminPassword)) {
       return res.status(401).json({ error: 'admin_unauthorized' });
     }
+    req.adminUser = 'cuidador';
+    req.authVia = 'password';
     return next();
   }
 
@@ -214,6 +237,10 @@ function createApp(options = {}) {
   // ---------------------------------------------------------------------------
   // API Admin del Portal Web (/admin/api/*)
   // ---------------------------------------------------------------------------
+  app.get('/admin/api/whoami', requireAdminAuth, (req, res) => {
+    res.json({ authenticated: true, user: req.adminUser, via: req.authVia });
+  });
+
   app.get('/admin/api/overview', requireAdminAuth, (_req, res) => {
     res.json({
       appConfig: store.getConfig('app'),

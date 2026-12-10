@@ -92,9 +92,28 @@
     }
 
     async function api(url, opts = {}) {
-      const headers = Object.assign({ 'X-Admin-Password': adminPassword, 'Content-Type': 'application/json' }, opts.headers || {});
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      if (adminPassword) headers['X-Admin-Password'] = adminPassword;
       return fetch(url, Object.assign({}, opts, { headers }));
     }
+
+    async function tryAutoLoginAuthentik() {
+      try {
+        const who = await api('/admin/api/whoami');
+        if (!who.ok) return;
+        const info = await who.json();
+        const res = await api('/admin/api/overview');
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById('loginCard').classList.add('hidden');
+        document.getElementById('portalApp').classList.remove('hidden');
+        document.getElementById('connBadge').textContent = `Conectado: ${info.user} (${info.via})`;
+        document.getElementById('connBadge').className = 'status-ok';
+        renderOverview(data);
+      } catch (_) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', tryAutoLoginAuthentik);
 
     async function login() {
       adminPassword = document.getElementById('adminPass').value.trim();
@@ -145,7 +164,8 @@
     }
 
     async function loadWahaQr() {
-      const res = await fetch('/admin/api/waha/qr', { headers: { 'X-Admin-Password': adminPassword } });
+      const headers = adminPassword ? { 'X-Admin-Password': adminPassword } : {};
+      const res = await fetch('/admin/api/waha/qr', { headers });
       const img = document.getElementById('wahaQr');
       if (!res.ok) {
         document.getElementById('wahaStatus').textContent = 'QR no disponible (puede que ya esté vinculado o WAHA iniciando).';

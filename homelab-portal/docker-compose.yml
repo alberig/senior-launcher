@@ -24,6 +24,8 @@ services:
       - DATA_DIR=/data
       - PORTAL_API_KEY=${PORTAL_API_KEY:-cambia-esta-api-key-movil}
       - PORTAL_ADMIN_PASSWORD=${PORTAL_ADMIN_PASSWORD:-cambia-esta-password-cuidador}
+      - AUTHENTIK_TRUST_PROXY=${AUTHENTIK_TRUST_PROXY:-true}
+      - AUTHENTIK_ALLOWED_USERS=${AUTHENTIK_ALLOWED_USERS:-}
       - WAHA_BASE_URL=http://waha:3000
       - WAHA_API_KEY=${WAHA_API_KEY:-cambia-esta-clave-waha}
       - WAHA_SESSION=default
