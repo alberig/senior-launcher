@@ -1,5 +1,7 @@
 package com.seniorlauncher.ui.caregiver
 
+import kotlinx.coroutines.flow.first
+
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -498,15 +500,15 @@ fun CaregiverDashboardScreen(
                                             put("caregiverSmsTargetPhone", launcherCfg.caregiverSmsTargetPhone)
                                             put("useHomelabWhatsAppBridge", useWaBridge)
                                             put("visibleButtons", org.json.JSONArray(launcherCfg.visibleButtons.map { it.name }))
-                                            val favContacts = dataStore.contactsFlow.first()
+                                            val favContacts = com.seniorlauncher.data.local.LauncherDataStore(context).contactsFlow.first()
                                             val contactsArr = org.json.JSONArray().apply {
                                                 favContacts.forEach { c ->
                                                     put(org.json.JSONObject().apply {
                                                         put("id", c.id)
                                                         put("name", c.name)
-                                                        put("phoneNumber", c.phoneNumber)
-                                                        put("isFavorite", c.isFavorite)
-                                                        put("isEmergencyContact", c.isEmergencyContact)
+                                                        put("phone", c.phone)
+                                                        put("phoneNumber", c.phone)
+                                                        put("isSosRecipient", c.isSosRecipient)
                                                     })
                                                 }
                                             }
