@@ -177,6 +177,14 @@ class LauncherDataStore(private val context: Context) {
                     prefs[Keys.VISIBLE_HOME_BUTTONS] = set
                 }
             }
+            (obj["contacts"] as? kotlinx.serialization.json.JsonArray)?.let { arr ->
+                val parsed = runCatching {
+                    json.decodeFromString<List<SeniorContact>>(arr.toString())
+                }.getOrNull()
+                if (parsed != null) {
+                    prefs[Keys.CONTACTS_JSON] = json.encodeToString(parsed)
+                }
+            }
             prefs[Keys.PORTAL_CONFIG_REVISION] = revision
         }
         return true
